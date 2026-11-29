@@ -1,0 +1,25 @@
+{
+  "kwinrc": {
+    "org.kde.kdecoration2": {"library": "org.kde.glass"},
+    "Effect-glass-for-linux": {
+      "RefractionExcludeWindows": "false",
+      "BlurStrength": "6",
+      "DecorationBlurStrength": "3",
+      "TopCornerRadius": "8",
+      "BottomCornerRadius": "8"
+    }
+  },
+  "kdeglobals": {"KDE": {"widgetStyle": "Glass"}},
+  "glassrc": {
+    "Common": {"CornerRadius": "8", "ShadowSize": "ShadowMedium"},
+    "Style": {
+      "MenuOpacity": "97",
+      "MenuBarOpacity": "87",
+      "ToolBarOpacity": "87",
+      "TabBarOpacity": "89",
+      "DolphinSidebarOpacity": "83",
+      "ScrollBarAddLineButtons": "0",
+      "ScrollBarSubLineButtons": "0"
+    }
+  }
+}

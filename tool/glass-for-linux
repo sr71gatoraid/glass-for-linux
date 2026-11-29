@@ -41,20 +41,20 @@ def plasma(script):
                'evaluateScript', 's', script)[0]
 
 
-def config_args(group, key):
-    return ('--file', 'kwinrc', '--group', group, '--key', key)
+def config_args(group, key, file):
+    return ('--file', file, '--group', group, '--key', key)
 
 
-def read(group, key):
-    value = run('kreadconfig6', *config_args(group, key), '--default', ABSENT).rstrip('\n')
+def read(group, key, file='kwinrc'):
+    value = run('kreadconfig6', *config_args(group, key, file), '--default', ABSENT).rstrip('\n')
     return None if value == ABSENT else value
 
 
-def write(group, key, value):
+def write(group, key, value, file='kwinrc'):
     if value is None:
-        run('kwriteconfig6', *config_args(group, key), '--delete')
+        run('kwriteconfig6', *config_args(group, key, file), '--delete')
     else:
-        run('kwriteconfig6', *config_args(group, key), value)
+        run('kwriteconfig6', *config_args(group, key, file), value)
 
 
 def panels():
@@ -140,13 +140,16 @@ def wait_active():
     raise RuntimeError('KWin did not report the glass shader active')
 
 
-def apply(path, popups):
+def apply(path, popups, windows_path):
     available = effects('listOfEffects')
     if EFFECT not in available or effect_call('isEffectSupported', EFFECT) != [True]:
         raise RuntimeError('The installed effect needs a compatible KWin OpenGL session')
 
     settings = json.loads(PROFILE.read_text())['kwin']
     settings['PlasmaAppletPopupRefraction'] = popups
+    if windows_path.exists():
+        managed = json.loads(windows_path.read_text())['kwinrc'][GROUP]
+        settings = {key: value for key, value in settings.items() if key not in managed}
     conflicts = tuple(name for name in CONFLICTS if name in available)
     prior = snapshot(settings, conflicts)
     first_apply = not path.exists()
@@ -180,6 +183,56 @@ def apply(path, popups):
     print(f'Live refraction enabled on {surfaces}.')
 
 
+
+def apply_window_keys(settings):
+    for file, groups in settings.items():
+        for group, entries in groups.items():
+            for key, value in entries.items():
+                write(group, key, value, file)
+    reconfigure()
+    effect_call('reconfigureEffect', EFFECT)
+    bus('emit', '/KGlobalSettings', 'org.kde.KGlobalSettings', 'notifyChange', 'ii', '2', '0')
+
+
+def restore_windows(path):
+    apply_window_keys(json.loads(path.read_text()))
+    path.unlink()
+
+
+def configure_windows(action, path):
+    if action == 'status':
+        print('Qt widget style:', read('KDE', 'widgetStyle', 'kdeglobals') or 'default')
+        print('Window decoration:', read('org.kde.kdecoration2', 'library') or 'default')
+        print('Window restore point:', 'available' if path.exists() else 'absent')
+        return
+    if action == 'restore':
+        if not path.exists():
+            raise RuntimeError('There is no saved window profile to restore')
+        restore_windows(path)
+        print('Previous Qt style, window decorations, and window refraction settings restored.')
+        return
+    profile = PROFILE.with_name('windows.json')
+    if not profile.is_file():
+        raise RuntimeError('Install the glass-for-linux-windows companion package')
+    if EFFECT not in effects('activeEffects'):
+        raise RuntimeError('Apply the Glass for Linux panel profile first')
+    settings = json.loads(profile.read_text())
+    prior = {file: {group: {key: read(group, key, file) for key in entries}
+                    for group, entries in groups.items()}
+             for file, groups in settings.items()}
+    first_apply = not path.exists()
+    if first_apply:
+        save_state(path, prior)
+    try:
+        apply_window_keys(settings)
+    except (subprocess.SubprocessError, RuntimeError, OSError, ValueError):
+        apply_window_keys(prior)
+        if first_apply:
+            path.unlink()
+        raise
+    print('Glass window decorations and the Qt Widgets style are enabled.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='action', required=True)
@@ -187,19 +240,26 @@ def main():
     apply_parser.add_argument('--popups', action='store_true', help='Include the launcher and other Plasma applet popups')
     sub.add_parser('status')
     sub.add_parser('restore')
+    windows = sub.add_parser('windows', help='Manage optional Qt window styling')
+    windows.add_argument('mode', choices=('apply', 'restore', 'status'))
     args = parser.parse_args()
     state_dir = Path(os.environ.get('XDG_STATE_HOME') or Path.home()/'.local/state')/'glass-for-linux'
     state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     state = state_dir/'previous.json'
+    windows_state = state_dir/'windows-previous.json'
     with (state_dir/'lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if os.getuid() == 0:
             parser.error('Run this command as your desktop user')
         if args.action == 'apply':
-            apply(state, args.popups)
+            apply(state, args.popups, windows_state)
+        elif args.action == 'windows':
+            configure_windows(args.mode, windows_state)
         elif args.action == 'restore':
             if not state.exists():
                 parser.error('There is no saved desktop profile to restore')
+            if windows_state.exists():
+                restore_windows(windows_state)
             restore(json.loads(state.read_text()))
             state.unlink()
             print('Previous Plasma and KWin settings restored.')

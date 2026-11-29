@@ -16,18 +16,31 @@ The shared profile in `profiles/default.json` defines the panel and popup tint a
 Install the matching binary RPM, then run the profile tool as your normal desktop user.
 
 ```sh
-sudo dnf install ./dist/glass-for-linux-0.1.0-2.fc45.x86_64.rpm
+sudo dnf install ./dist/glass-for-linux-0.2.0-1.fc45.x86_64.rpm
 glass-for-linux apply --popups
 glass-for-linux status
 ```
 
 Open the application launcher and a tray popup with a detailed window or wallpaper behind them. Move a window just behind the taskbar to see the refraction in motion. Run `glass-for-linux apply` for the panel-only preset. Plasma may disappear briefly while the shell reloads.
 
+## Optional Qt window styling
+
+Install the window companion RPM alongside the base package, then apply it as your desktop user.
+
+```sh
+sudo dnf install ./dist/glass-for-linux-windows-0.2.0-1.fc45.x86_64.rpm
+glass-for-linux windows apply
+```
+
+The companion adds a KWin title-bar decoration and a native Qt 6 Widgets style. Floating title bars declare a refraction region. Qt toolbars, menu bars, tabs, and compatible window backgrounds use a darker translucent tint. Buttons, inputs, scrollbars, and other widgets use the matching Glass style. Reopen applications that cache their style. GTK, Electron, and sandboxed apps use their own widget styles.
+
+Use `glass-for-linux windows restore` to restore only the window settings.
+
 ## Restore or uninstall
 
 ```sh
 glass-for-linux restore
-sudo dnf remove glass-for-linux
+sudo dnf remove glass-for-linux glass-for-linux-windows
 ```
 
 The first apply saves the previous theme, panel opacity, and managed KWin keys. Restore uses that snapshot and also restores the previously loaded blur effect. Restore before removing the RPM.
@@ -39,6 +52,8 @@ On Fedora 45 with KWin 6.8.3 available, install build requirements and run the b
 ```sh
 sudo dnf builddep packaging/glass-for-linux.spec
 ./packaging/build-fedora.sh
+sudo dnf builddep packaging/glass-for-linux-windows.spec
+./packaging/build-fedora.sh windows
 ```
 
 The script verifies the pinned KWin Glass commit and builds a binary RPM and a source RPM. The binary requires the matching KWin version because effects use the compositor's native plugin ABI. Check [NOTICE.md](NOTICE.md) for upstream sources and licensing.

@@ -1,0 +1,105 @@
+diff --git a/kdecoration/glassdecoration.cpp b/kdecoration/glassdecoration.cpp
+index 7b796b9..3714e06 100644
+--- a/kdecoration/glassdecoration.cpp
++++ b/kdecoration/glassdecoration.cpp
+@@ -39,7 +39,9 @@
+ #include <KPluginFactory>
+ #include <KSharedConfig>
+ 
++#include <QLinearGradient>
+ #include <QPainter>
++#include <QRegion>
+ #include <QTextStream>
+ #include <QTimer>
+ #include <QVariantAnimation>
+@@ -238,10 +240,12 @@ bool Decoration::init()
+     connect(c, &KDecoration3::DecoratedWindow::activeChanged, this, &Decoration::updateAnimationState);
+     connect(c, &KDecoration3::DecoratedWindow::adjacentScreenEdgesChanged, this, &Decoration::updateTitleBar);
+     connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateTitleBar);
++    connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateBlur);
+ 
+     connect(c, &KDecoration3::DecoratedWindow::activeChanged, this, &Decoration::updateBlur);
+     connect(c, &KDecoration3::DecoratedWindow::widthChanged, this, &Decoration::updateTitleBar);
+     connect(c, &KDecoration3::DecoratedWindow::maximizedChanged, this, &Decoration::updateTitleBar);
++    connect(c, &KDecoration3::DecoratedWindow::maximizedChanged, this, &Decoration::updateBlur);
+ 
+     connect(c, &KDecoration3::DecoratedWindow::sizeChanged, this, &Decoration::updateBlur); // recalculate blur region on resize
+ 
+@@ -260,6 +264,10 @@ bool Decoration::init()
+ //________________________________________________________________
+ void Decoration::updateBlur()
+ {
++    calculateWindowAndTitleBarShapes(false);
++    const bool glass = !hideTitleBar() && !window()->isMaximized() && settings()->isAlphaChannelSupported();
++    setBlurRegion(glass ? QRegion(m_titleBarPath->toFillPolygon().toPolygon()) : QRegion());
++    update();
+ }
+ 
+ //________________________________________________________________
+@@ -522,6 +530,25 @@ void Decoration::paintTitleBar(QPainter *painter, const QRectF &repaintRegion)
+     const auto c = window();
+     auto s = settings();
+ 
++    if (!m_titleBarPath->isEmpty()) {
++        const bool glass = !c->isMaximized() && s->isAlphaChannelSupported();
++        QColor top = titleBarColor().lighter(128);
++        QColor bottom = titleBarColor().darker(112);
++        top.setAlpha(glass ? 193 : 255);
++        bottom.setAlpha(glass ? 167 : 255);
++        QLinearGradient tint(0, 0, 0, borderTop());
++        tint.setColorAt(0, top);
++        tint.setColorAt(1, bottom);
++        painter->save();
++        painter->setRenderHint(QPainter::Antialiasing);
++        painter->fillPath(*m_titleBarPath, tint);
++        if (glass) {
++            painter->setClipPath(*m_titleBarPath);
++            painter->strokePath(*m_titleBarPath, QPen(QColor(182, 207, 230, 34), 1.5));
++        }
++        painter->restore();
++    }
++
+     // draw caption
+     painter->translate(0, 1);
+     painter->setFont(s->font());
+diff --git a/kstyle/glasshelper.cpp b/kstyle/glasshelper.cpp
+index 0e8c794..b44c400 100644
+--- a/kstyle/glasshelper.cpp
++++ b/kstyle/glasshelper.cpp
+@@ -348,7 +348,7 @@ QColor Helper::sliderOutlineColor(const QPalette &palette, bool mouseOver, bool
+ //____________________________________________________________________
+ QColor Helper::scrollBarHandleColor(const QPalette &palette, bool mouseOver, bool hasFocus, qreal opacity, AnimationMode mode) const
+ {
+-    QColor color(alphaColor(palette.color(QPalette::WindowText), 0.5));
++    QColor color(alphaColor(palette.color(QPalette::WindowText), 0.62));
+ 
+     // hover takes precedence over focus
+     if (mode == AnimationHover) {
+diff --git a/kstyle/glassstyle.cpp b/kstyle/glassstyle.cpp
+index b26603e..ce04af4 100644
+--- a/kstyle/glassstyle.cpp
++++ b/kstyle/glassstyle.cpp
+@@ -1091,6 +1091,14 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
+ 
+     const auto drawBackground = _toolsAreaManager->hasHeaderColors() && _helper->shouldDrawToolsArea(widget);
+ 
++    // Keep a readable tint behind the chrome, including empty main-window areas.
++    if (widget && widget->isWindow() && !_isPlasma && !_isKonsole
++        && (qobject_cast<const QMainWindow *>(widget) || qobject_cast<const QDialog *>(widget))) {
++        QColor tint = option->palette.color(QPalette::Window);
++        tint.setAlpha(_isOpaque || widget->isMaximized() || widget->isFullScreen() ? 255 : 218);
++        painter->fillRect(option->rect, tint);
++    }
++
+     auto mw = qobject_cast<const QMainWindow *>(widget);
+     if (mw && mw == mw->window()) {
+         painter->save();
+@@ -1941,7 +1949,7 @@ void Style::loadConfiguration()
+     if (appName == "spectacle") {
+         color.setAlpha(127);
+     } else if (color.alpha() == 0 || color.alpha() == 255) {
+-        color = Qt::transparent;
++        color.setAlpha(218);
+     }
+     palette.setColor(QPalette::Window, color);
+ 
