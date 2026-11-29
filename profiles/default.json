@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "surfaces": {
+    "panel": {"tintAlpha": [0.53, 0.38, 0.56], "refraction": true},
+    "appletPopups": {"tintAlpha": [0.78, 0.68, 0.80], "refraction": false}
+  },
+  "kwin": {
+    "BlurStrength": 12,
+    "DockBlurStrength": 2,
+    "DockBlurFinetune": 2,
+    "DockCornerRadius": 6,
+    "MenuCornerRadius": 6,
+    "RefractionStrength": 18,
+    "RefractionEdgeSize": 2,
+    "RefractionBevelIntensity": 12,
+    "RefractionOffsetStrength": 3,
+    "RefractionRGBFringing": 1,
+    "PhysicallyBasedRefraction": true,
+    "BodyRefraction": true,
+    "BodyRefractionReach": 24,
+    "BodyRefractionStrength": 18,
+    "RefractionExcludeWindows": true,
+    "RefractionExcludeDocks": false,
+    "RefractionExcludeMenus": true,
+    "RefractionExcludeTooltips": true,
+    "RefractionExcludeOSD": true
+  }
+}

@@ -1,0 +1,157 @@
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 0858723..67bcf28 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ # Add the localization domain
+-add_definitions(-DTRANSLATION_DOMAIN="kwin_effects_glass")
++add_definitions(-DTRANSLATION_DOMAIN="glass_for_linux")
+ 
+ add_subdirectory(kcm)
+ 
+@@ -62,6 +62,7 @@ if(GLASS_WAYLAND)
+     if(GLASS_KWIN_68)
+         target_compile_definitions(glass PRIVATE GLASS_KWIN_68)
+     endif()
++    set_target_properties(glass PROPERTIES OUTPUT_NAME glass_for_linux)
+     install(TARGETS glass DESTINATION ${KDE_INSTALL_PLUGINDIR}/kwin/effects/plugins)
+ endif()
+ if(GLASS_X11)
+diff --git a/src/blur.cpp b/src/blur.cpp
+index 008a89c..922ec28 100644
+--- a/src/blur.cpp
++++ b/src/blur.cpp
+@@ -725,7 +725,7 @@ BorderRadius BlurEffect::effectiveWindowCornerRadius(EffectWindow *w, const Bord
+     } else if (w->isDock()) {
+         topCornerRadius = m_settings.roundedCorners.dockRadius;
+         bottomCornerRadius = m_settings.roundedCorners.dockRadius;
+-    } else if (w->isMenu() || w->isDropdownMenu() || w->isPopupMenu() || w->isPopupWindow()) {
++    } else if (w->isAppletPopup() || w->isMenu() || w->isDropdownMenu() || w->isPopupMenu() || w->isPopupWindow()) {
+         topCornerRadius = m_settings.roundedCorners.menuRadius;
+         bottomCornerRadius = m_settings.roundedCorners.menuRadius;
+     } else if (roundWindowCorners) {
+@@ -926,7 +926,7 @@ BlurRegion BlurEffect::blurRegion(EffectWindow *w, const BorderRadius *fallbackC
+ 
+ QRectF BlurEffect::dynamicCornerRect(EffectWindow *w) const
+ {
+-    if (w->isDock()) {
++    if (w->isDock() || w->isAppletPopup()) {
+         const BlurRegion region = blurRegion(w);
+         if (!region.isEmpty()) {
+             return QRectF(region.boundingRect()).translated(w->pos());
+@@ -1483,11 +1483,13 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+     const QVector2D halfpixel(0.5 / renderInfo.framebuffers[1]->colorAttachment()->width(),
+                               0.5 / renderInfo.framebuffers[1]->colorAttachment()->height());
+ 
++    // Floating Plasma panels declare a glass region inside the window's padding.
++    const QRectF lensRect = (w->isDock() || w->isAppletPopup()) ? dynamicCornerRect(w) : QRectF(w->frameGeometry());
+     const QRectF transformedRect = QRectF{
+-        w->frameGeometry().x() + data.xTranslation(),
+-        w->frameGeometry().y() + data.yTranslation(),
+-        w->frameGeometry().width() * data.xScale(),
+-        w->frameGeometry().height() * data.yScale(),
++        lensRect.x() + data.xTranslation(),
++        lensRect.y() + data.yTranslation(),
++        lensRect.width() * data.xScale(),
++        lensRect.height() * data.yScale(),
+     };
+ #ifdef GLASS_X11
+     const QRectF nativeBox = snapToPixelGridF(scaledRect(transformedRect, viewport.scale()))
+@@ -1499,7 +1501,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+                                 .translated(-scaledBackgroundRect.topLeft());
+ #endif
+     const BorderRadius nativeCornerRadius = cornerRadius.scaled(viewport.scale()).rounded();
+-    const bool isRefractionExcluded =
++    const bool isRefractionExcluded = w->isAppletPopup() ? !m_settings.refraction.appletPopupRefraction : (
+         (m_settings.refraction.excludeDocks && w->isDock()) ||
+         (m_settings.refraction.excludeTooltips && w->isTooltip()) ||
+         (m_settings.refraction.excludeOSD && (w->isNotification() || w->isOnScreenDisplay())) ||
+@@ -1513,7 +1515,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+             !w->isMenu() &&
+             !w->isDropdownMenu() &&
+             !w->isPopupMenu() &&
+-            !w->isPopupWindow());
++            !w->isPopupWindow()));
+ 
+     m_roundedOnscreenPass.shader->setUniform(m_roundedOnscreenPass.mvpMatrixLocation, projectionMatrix);
+     m_roundedOnscreenPass.shader->setUniform(m_roundedOnscreenPass.colorMatrixLocation, colorMatrix);
+diff --git a/src/blur.kcfg b/src/blur.kcfg
+index 722ad71..03b38f8 100644
+--- a/src/blur.kcfg
++++ b/src/blur.kcfg
+@@ -4,7 +4,10 @@
+     xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+     http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+     <kcfgfile arg="true"/>
+-    <group name="Effect-blurplus">
++    <group name="Effect-glass-for-linux">
++        <entry name="PlasmaAppletPopupRefraction" type="Bool">
++            <default>false</default>
++        </entry>
+         <entry name="EdgeLighting" type="Bool">
+             <default>false</default>
+         </entry>
+diff --git a/src/kcm/CMakeLists.txt b/src/kcm/CMakeLists.txt
+index 22a5179..2d75869 100644
+--- a/src/kcm/CMakeLists.txt
++++ b/src/kcm/CMakeLists.txt
+@@ -11,6 +11,7 @@ kconfig_add_kcfg_files(kwin_glass_config_SRCS ../blurconfig.kcfgc)
+ qt_add_dbus_interface(kwin_glass_config_SRCS ${KWIN_EFFECTS_INTERFACE} kwineffects_interface)
+ 
+ add_library(kwin_glass_config MODULE ${kwin_glass_config_SRCS})
++set_target_properties(kwin_glass_config PROPERTIES OUTPUT_NAME glass_for_linux_config)
+ target_link_libraries(kwin_glass_config
+     KF6::KCMUtils
+     KF6::CoreAddons
+diff --git a/src/kcm/blur_config.cpp b/src/kcm/blur_config.cpp
+index b082e98..b63fb26 100644
+--- a/src/kcm/blur_config.cpp
++++ b/src/kcm/blur_config.cpp
+@@ -123,7 +123,7 @@ void BlurEffectConfig::save()
+     if (QGuiApplication::platformName() == QStringLiteral("xcb")) {
+         interface.reconfigureEffect(QStringLiteral("glass_x11"));
+     } else {
+-        interface.reconfigureEffect(QStringLiteral("glass"));
++        interface.reconfigureEffect(QStringLiteral("glass_for_linux"));
+     }
+ }
+ 
+diff --git a/src/metadata.json b/src/metadata.json
+index 50e4431..9129d77 100644
+--- a/src/metadata.json
++++ b/src/metadata.json
+@@ -19,8 +19,8 @@
+         "Description[fr]": "Effet de verre avec réfraction, flou et plus",
+         "EnabledByDefault": false,
+         "License": "GPL",
+-        "Name": "Glass",
++        "Name": "Glass for Linux",
+         "Name[fr]": "Verre"
+     },
+-    "X-KDE-ConfigModule": "kwin_glass_config"
++    "X-KDE-ConfigModule": "glass_for_linux_config"
+ }
+diff --git a/src/settings.cpp b/src/settings.cpp
+index 328d1d8..b0f557a 100644
+--- a/src/settings.cpp
++++ b/src/settings.cpp
+@@ -115,6 +115,7 @@ void BlurSettings::read()
+     refraction.bodyRefraction = BlurConfig::bodyRefraction();
+     refraction.bodyRefractionReach = std::clamp(BlurConfig::bodyRefractionReach(), 0, 80);
+     refraction.bodyRefractionStrength = std::clamp(BlurConfig::bodyRefractionStrength(), 0, 100) / 100.0f;
++    refraction.appletPopupRefraction = BlurConfig::plasmaAppletPopupRefraction();
+     refraction.excludeWindows = BlurConfig::refractionExcludeWindows();
+     refraction.excludeDocks = BlurConfig::refractionExcludeDocks();
+     refraction.excludeMenus = BlurConfig::refractionExcludeMenus();
+diff --git a/src/settings.h b/src/settings.h
+index 2fca397..e5082c9 100644
+--- a/src/settings.h
++++ b/src/settings.h
+@@ -91,6 +91,7 @@ struct RefractionSettings
+     bool bodyRefraction;
+     float bodyRefractionReach;
+     float bodyRefractionStrength;
++    bool appletPopupRefraction;
+     bool excludeWindows;
+     bool excludeDocks;
+     bool excludeMenus;

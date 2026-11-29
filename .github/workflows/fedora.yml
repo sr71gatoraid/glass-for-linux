@@ -1,0 +1,20 @@
+name: Fedora KDE build
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  rpm:
+    runs-on: ubuntu-latest
+    container: fedora:45
+    steps:
+      - run: dnf -y install git rpm-build 'dnf5-command(builddep)' python3-pyside6 kf6-ksvg
+      - uses: actions/checkout@v4
+      - run: dnf -y builddep packaging/glass-for-linux.spec
+      - run: ./packaging/build-fedora.sh
+      - run: |
+          python3 tests/test_frames.py
+          QT_SCALE_FACTOR=1.25 python3 tests/test_frames.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fedora-45-rpms
+          path: dist/*.rpm

@@ -1,0 +1,218 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Manage the per-user Plasma glass preset and its previous settings."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+EFFECT = 'glass_for_linux'
+GROUP = 'Effect-glass-for-linux'
+CONFLICTS = ('blur', 'glass', 'better_blur', 'better_blur_dx', 'better_blur_dx_local', 'forceblur')
+EFFECTS = 'org.kde.kwin.Effects'
+ABSENT = '__glass_for_linux_no_value__'
+PROFILE = Path('/usr/share/glass-for-linux/default.json')
+
+
+def run(*args):
+    return subprocess.run(args, text=True, check=True, stdout=subprocess.PIPE, timeout=30).stdout
+
+
+def bus(*args):
+    reply = run('busctl', '--user', '--json=short', *args)
+    return json.loads(reply).get('data', []) if reply.strip() else []
+
+
+def effect_call(method, name):
+    return bus('call', 'org.kde.KWin', '/Effects', EFFECTS, method, 's', name)
+
+
+def effects(property_name):
+    return bus('get-property', 'org.kde.KWin', '/Effects', EFFECTS, property_name)
+
+
+def plasma(script):
+    return bus('call', 'org.kde.plasmashell', '/PlasmaShell', 'org.kde.PlasmaShell',
+               'evaluateScript', 's', script)[0]
+
+
+def config_args(group, key):
+    return ('--file', 'kwinrc', '--group', group, '--key', key)
+
+
+def read(group, key):
+    value = run('kreadconfig6', *config_args(group, key), '--default', ABSENT).rstrip('\n')
+    return None if value == ABSENT else value
+
+
+def write(group, key, value):
+    if value is None:
+        run('kwriteconfig6', *config_args(group, key), '--delete')
+    else:
+        run('kwriteconfig6', *config_args(group, key), value)
+
+
+def panels():
+    return dict(json.loads(plasma('''
+        print(JSON.stringify(panels()
+            .filter(p => p.widgets("org.kde.plasma.icontasks").length ||
+                         p.widgets("org.kde.plasma.taskmanager").length)
+            .map(p => [p.id, p.opacity])));
+    ''')))
+
+
+def set_panels(values):
+    payload = json.dumps(values)
+    plasma(f'''
+        const values = {payload};
+        for (const p of panels())
+            if (Object.prototype.hasOwnProperty.call(values, p.id)) p.opacity = values[p.id];
+    ''')
+
+
+def select_theme(theme):
+    if plasma('print(theme);') != theme:
+        run('plasma-apply-desktoptheme', theme)
+
+
+def refresh(expected_theme, restart_shell):
+    service = 'plasma-plasmashell.service'
+    if restart_shell:
+        try:
+            run('systemctl', '--user', 'restart', service)
+        except subprocess.CalledProcessError:
+            if run('systemctl', '--user', 'show', '--property=Result', '--value', service).strip() != 'start-limit-hit':
+                raise
+            run('systemctl', '--user', 'reset-failed', service)
+            run('systemctl', '--user', 'start', service)
+    if plasma('print(theme);') != expected_theme:
+        raise RuntimeError('Plasma did not load the selected theme')
+
+
+def reconfigure():
+    bus('call', 'org.kde.KWin', '/KWin', 'org.kde.KWin', 'reconfigure')
+
+
+def snapshot(settings, conflicts):
+    keys = {'Plugins': [name+'Enabled' for name in (*conflicts, EFFECT)], GROUP: list(settings)}
+    return {'theme': plasma('print(theme);'), 'panels': panels(),
+            'effects': [name for name in effects('loadedEffects') if name in (*conflicts, EFFECT)],
+            'keys': {group: {key: read(group, key) for key in entries}
+                     for group, entries in keys.items()}}
+
+
+def restore(saved):
+    currently_loaded = effects('loadedEffects')
+    managed = [key.removesuffix('Enabled') for key in saved['keys']['Plugins']]
+    for name in managed:
+        if name in currently_loaded:
+            effect_call('unloadEffect', name)
+    for group, settings in saved['keys'].items():
+        for key, value in settings.items():
+            write(group, key, value)
+    reconfigure()
+    for name in saved['effects']:
+        if name not in effects('loadedEffects'):
+            if effect_call('loadEffect', name) != [True]:
+                raise RuntimeError(f'KWin could not restore {name}')
+    select_theme(saved['theme'])
+    set_panels(saved['panels'])
+    refresh(saved['theme'], set(saved['effects']) != set(currently_loaded).intersection(managed))
+
+
+def save_state(path, saved):
+    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as output:
+        json.dump(saved, output, indent=2)
+        temporary = Path(output.name)
+    temporary.replace(path)
+
+
+def wait_active():
+    for _ in range(25):
+        if EFFECT in effects('activeEffects'):
+            return
+        time.sleep(0.2)
+    raise RuntimeError('KWin did not report the glass shader active')
+
+
+def apply(path, popups):
+    available = effects('listOfEffects')
+    if EFFECT not in available or effect_call('isEffectSupported', EFFECT) != [True]:
+        raise RuntimeError('The installed effect needs a compatible KWin OpenGL session')
+
+    settings = json.loads(PROFILE.read_text())['kwin']
+    settings['PlasmaAppletPopupRefraction'] = popups
+    conflicts = tuple(name for name in CONFLICTS if name in available)
+    prior = snapshot(settings, conflicts)
+    first_apply = not path.exists()
+    if first_apply:
+        save_state(path, prior)
+    try:
+        for key, value in settings.items():
+            write(GROUP, key, str(value).lower())
+        for name in conflicts:
+            if name in prior['effects']:
+                effect_call('unloadEffect', name)
+            write('Plugins', name+'Enabled', 'false')
+        write('Plugins', EFFECT+'Enabled', 'true')
+        reconfigure()
+        if EFFECT not in effects('loadedEffects') and effect_call('loadEffect', EFFECT) != [True]:
+            raise RuntimeError('KWin could not load the glass effect')
+        effect_call('reconfigureEffect', EFFECT)
+        theme = 'glass-for-linux-popups' if popups else 'glass-for-linux'
+        select_theme(theme)
+        set_panels({panel_id: 'translucent' for panel_id in prior['panels']})
+        refresh(theme, EFFECT not in prior['effects'])
+        wait_active()
+        if set(conflicts).intersection(effects('loadedEffects')):
+            raise RuntimeError('Another blur effect is still active')
+    except (subprocess.SubprocessError, RuntimeError, OSError, ValueError):
+        restore(prior)
+        if first_apply:
+            path.unlink()
+        raise
+    surfaces = 'the panel and Plasma applet popups' if popups else 'the panel'
+    print(f'Live refraction enabled on {surfaces}.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='action', required=True)
+    apply_parser = sub.add_parser('apply')
+    apply_parser.add_argument('--popups', action='store_true', help='Include the launcher and other Plasma applet popups')
+    sub.add_parser('status')
+    sub.add_parser('restore')
+    args = parser.parse_args()
+    state_dir = Path(os.environ.get('XDG_STATE_HOME') or Path.home()/'.local/state')/'glass-for-linux'
+    state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    state = state_dir/'previous.json'
+    with (state_dir/'lock').open('w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if os.getuid() == 0:
+            parser.error('Run this command as your desktop user')
+        if args.action == 'apply':
+            apply(state, args.popups)
+        elif args.action == 'restore':
+            if not state.exists():
+                parser.error('There is no saved desktop profile to restore')
+            restore(json.loads(state.read_text()))
+            state.unlink()
+            print('Previous Plasma and KWin settings restored.')
+        else:
+            print('Theme:', plasma('print(theme);'))
+            print('Live effect:', 'active' if EFFECT in effects('activeEffects') else 'inactive')
+            print('Applet popup refraction:', read(GROUP, 'PlasmaAppletPopupRefraction') or 'false')
+            print('Restore point:', 'available' if state.exists() else 'absent')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (subprocess.SubprocessError, RuntimeError, OSError, ValueError) as error:
+        print(f'Glass for Linux: {error}', file=sys.stderr)
+        sys.exit(1)
