@@ -3,6 +3,7 @@
     "org.kde.kdecoration2": {"library": "org.kde.breeze.glass"},
     "Effect-glass-for-linux": {
       "RefractionExcludeWindows": "false",
+      "ApplicationWindowOpacity": "82",
       "RefractionExcludeMenus": "false",
       "BlurStrength": "4",
       "DecorationBlurStrength": "4",

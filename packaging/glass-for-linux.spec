@@ -1,6 +1,6 @@
 Name:           glass-for-linux
 Version:        0.2.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Piss Caca glass bl edition - Live glass refraction for KDE Plasma panels and applet popups
 License:        GPL-2.0-or-later AND LGPL-2.0-or-later
 Source0:        kwin-glass.tar.gz
@@ -42,7 +42,7 @@ python3 project/tool/render-themes.py project %{buildroot}%{_datadir}/plasma/des
 %doc project/README.md project/NOTICE.md
 %{_bindir}/glass-for-linux
 %{_bindir}/piss-caca-glass-bl-edition
-%{_libdir}/qt6/plugins/kwin/effects/plugins/glass_for_linux_v2.so
+%{_libdir}/qt6/plugins/kwin/effects/plugins/glass_for_linux_v3.so
 %{_libdir}/qt6/plugins/kwin/effects/configs/glass_for_linux_config.so
 %dir %{_datadir}/glass-for-linux
 %{_datadir}/glass-for-linux/default.json
@@ -50,6 +50,9 @@ python3 project/tool/render-themes.py project %{buildroot}%{_datadir}/plasma/des
 %{_datadir}/plasma/desktoptheme/glass-for-linux-popups/
 
 %changelog
+* Sun Nov 29 2026 Piss Caca glass bl edition contributors - 0.2.0-5
+- Add compositor translucency and focused window backdrops for opaque clients.
+
 * Sun Nov 29 2026 Piss Caca glass bl edition contributors - 0.2.0-4
 - Rename the project and provide the new command with a compatibility alias.
 

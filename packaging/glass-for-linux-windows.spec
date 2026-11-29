@@ -1,6 +1,6 @@
 Name:           glass-for-linux-windows
 Version:        0.2.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Piss Caca glass bl edition - Breeze controls with glass backgrounds for KDE Plasma
 License:        GPL-2.0-only AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND MIT
 Source0:        breeze-glass.tar.gz
@@ -47,6 +47,9 @@ install -Dm644 -t %{buildroot}%{_datadir}/glass-for-linux/gtk project/theme/gtk/
 %{_datadir}/glass-for-linux/gtk/
 
 %changelog
+* Sun Nov 29 2026 Piss Caca glass bl edition contributors - 0.2.0-7
+- Apply 82 percent window opacity through the desktop profile.
+
 * Sun Nov 29 2026 Piss Caca glass bl edition contributors - 0.2.0-6
 - Present the new project name in the window decoration.
 

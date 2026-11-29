@@ -16,7 +16,7 @@ The shared profile in `profiles/default.json` defines the panel and popup tint a
 Install the matching binary RPM, then run the profile tool as your normal desktop user. The RPM names and the original `glass-for-linux` command are retained for existing installations.
 
 ```sh
-sudo dnf install ./dist/glass-for-linux-0.2.0-4.fc45.x86_64.rpm
+sudo dnf install ./dist/glass-for-linux-0.2.0-5.fc45.x86_64.rpm
 piss-caca-glass-bl-edition apply --popups
 piss-caca-glass-bl-edition status
 ```
@@ -28,7 +28,7 @@ Open the application launcher and a tray popup with a detailed window or wallpap
 Install the window companion RPM alongside the base package, then apply it as your desktop user.
 
 ```sh
-sudo dnf install ./dist/glass-for-linux-windows-0.2.0-6.fc45.x86_64.rpm
+sudo dnf install ./dist/glass-for-linux-windows-0.2.0-7.fc45.x86_64.rpm
 piss-caca-glass-bl-edition windows apply
 ```
 
@@ -38,9 +38,9 @@ Editors, terminal text, media canvases, and app-defined content palettes keep th
 
 Use `piss-caca-glass-bl-edition windows restore` to restore only the window settings.
 
-By default KWin filters the focused application window's backdrop and retains the theme's tint on background windows. The panel and Plasma applet popups can still refract independently. Window frames and contents share the filter when their strengths match, and full-screen windows skip the backdrop. Refraction still adds GPU work relative to a stock opaque window. To enable independent live backdrops on background windows, set `ActiveWindowBackdropOnly=false` in `[Effect-glass-for-linux]` in `kwinrc` and reapply the preset.
+The window profile applies 82% opacity to regular application windows and dialogs, including maximized windows and opaque clients. KWin filters the focused app's backdrop across the whole body. Unfocused windows retain transparency with ordinary compositing. The opacity multiplier also affects foreground content drawn by an application. Exclusive fullscreen windows keep their app opacity and stay eligible for direct scanout. The panel and Plasma applet popups can still refract independently. Window frames and contents share the filter when their strengths match, and full-screen windows skip the backdrop. Refraction still adds GPU work relative to a stock opaque window. To enable independent live backdrops on background windows, set `ActiveWindowBackdropOnly=false` in `[Effect-glass-for-linux]` in `kwinrc` and reapply the preset.
 
-After upgrading from the first 0.2.0 RPM, reapply the preset to switch the running compositor to the updated plugin. The existing restore point still applies.
+After upgrading, rerun `piss-caca-glass-bl-edition apply --popups` and `piss-caca-glass-bl-edition windows apply` to activate the updated compositor and window profile. Your restore point carries forward. To adjust the application opacity after applying the preset, set `ApplicationWindowOpacity` in `[Effect-glass-for-linux]` in `kwinrc` to 70–100 and reconfigure KWin. A value of 100 restores each app's original opacity and backdrop declarations.
 
 ## GTK 3 and GTK 4
 

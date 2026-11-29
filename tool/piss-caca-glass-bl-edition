@@ -12,10 +12,10 @@ import tempfile
 import time
 
 PROJECT_NAME = 'Piss Caca glass bl edition'
-EFFECT = 'glass_for_linux_v2'
-LEGACY_EFFECT = 'glass_for_linux'
+EFFECT = 'glass_for_linux_v3'
+LEGACY_EFFECTS = ('glass_for_linux', 'glass_for_linux_v2')
 GROUP = 'Effect-glass-for-linux'
-CONFLICTS = ('blur', 'glass', 'better_blur', 'better_blur_dx', 'better_blur_dx_local', 'forceblur', LEGACY_EFFECT)
+CONFLICTS = ('blur', 'glass', 'better_blur', 'better_blur_dx', 'better_blur_dx_local', 'forceblur', *LEGACY_EFFECTS)
 EFFECTS = 'org.kde.kwin.Effects'
 ABSENT = '__glass_for_linux_no_value__'
 PROFILE = Path('/usr/share/glass-for-linux/default.json')
@@ -129,7 +129,8 @@ def restore(saved):
 
 def restore_profile(path):
     saved = json.loads(path.read_text())
-    saved['keys']['Plugins'].setdefault(EFFECT+'Enabled', None)
+    for effect in (EFFECT, *LEGACY_EFFECTS):
+        saved['keys']['Plugins'].setdefault(effect+'Enabled', None)
     restore(saved)
 
 
@@ -159,7 +160,7 @@ def apply(path, popups, windows_path):
         managed = json.loads(windows_path.read_text())['kwinrc'][GROUP]
         settings = {key: value for key, value in settings.items() if key not in managed}
     known_effects = set(available).union(effects('loadedEffects'))
-    conflicts = tuple(name for name in CONFLICTS if name in known_effects or name == LEGACY_EFFECT)
+    conflicts = tuple(name for name in CONFLICTS if name in known_effects or name in LEGACY_EFFECTS)
     prior = snapshot(settings, conflicts)
     first_apply = not path.exists()
     if first_apply:

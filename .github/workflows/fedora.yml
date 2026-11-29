@@ -16,7 +16,7 @@ jobs:
       - run: |
           python3 tests/test_frames.py
           QT_SCALE_FACTOR=1.25 python3 tests/test_frames.py
-          dnf -y install ./dist/glass-for-linux-0.2.0-4.fc45.x86_64.rpm ./dist/glass-for-linux-windows-0.2.0-6.fc45.x86_64.rpm
+          dnf -y install ./dist/glass-for-linux-0.2.0-5.fc45.x86_64.rpm ./dist/glass-for-linux-windows-0.2.0-7.fc45.x86_64.rpm
           python3 tests/test_window_style.py
           QT_SCALE_FACTOR=1.25 python3 tests/test_window_style.py
       - uses: actions/upload-artifact@v4
