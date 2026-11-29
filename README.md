@@ -28,11 +28,11 @@ Open the application launcher and a tray popup with a detailed window or wallpap
 Install the window companion RPM alongside the base package, then apply it as your desktop user.
 
 ```sh
-sudo dnf install ./dist/glass-for-linux-windows-0.2.0-3.fc45.x86_64.rpm
+sudo dnf install ./dist/glass-for-linux-windows-0.2.0-4.fc45.x86_64.rpm
 glass-for-linux windows apply
 ```
 
-The companion adds a KWin title-bar decoration and a native Qt 6 Widgets style. Floating title bars declare a refraction region and share a tint with the top of the client area. One continuous window backdrop spans the menu bar, toolbars, and body. Buttons, inputs, scrollbars, and window controls retain the original Breeze drawing and layout. Reopen applications that cache their style. GTK, Electron, and sandboxed apps use their own widget styles.
+The companion adds a KWin title-bar decoration and a native Qt 6 Widgets style. Floating title bars declare a refraction region and share a tint with the top of the client area. One continuous window backdrop spans the menu bar, toolbars, and body. Buttons, inputs, scrollbars, and window controls retain the original Breeze drawing and layout. Docked Qt toolbars get a soft sheen. Dolphin also styles its standalone path and search bars, Places sidebar, and folder viewports, including split views. Konsole retains its profile colors in the terminal area. Reopen applications that cache their style. GTK, Electron, and sandboxed apps use their own widget styles.
 
 Use `glass-for-linux windows restore` to restore only the window settings.
 

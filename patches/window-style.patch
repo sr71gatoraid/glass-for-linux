@@ -267,7 +267,7 @@ index 786fa2b..71d68de 100644
      KWindowEffects::enableBlurBehind(widget->windowHandle(), true, region);
  
 diff --git a/kstyle/breezestyle.cpp b/kstyle/breezestyle.cpp
-index f0d4dfe..87eb032 100644
+index f0d4dfe..490a440 100644
 --- a/kstyle/breezestyle.cpp
 +++ b/kstyle/breezestyle.cpp
 @@ -6,6 +6,9 @@
@@ -280,7 +280,75 @@ index f0d4dfe..87eb032 100644
  
  #include "breezeanimations.h"
  #include "breezeblurhelper.h"
-@@ -322,6 +325,16 @@ void Style::polish(QWidget *widget)
+@@ -316,12 +319,84 @@ Style::~Style()
+ }
+ 
+ //______________________________________________________________
++namespace
++{
++enum class GlassPane { Toolbar = 1, Places, FileList };
++
++void paintGlassRibbon(QPainter &painter, const QRect &rect, const QPalette &palette, bool horizontal)
++{
++    const QColor base = palette.color(QPalette::Window);
++    QColor sheen = KColorUtils::mix(base, palette.color(QPalette::Highlight), 0.36);
++    sheen.setAlpha(39);
++    QColor edge = sheen;
++    edge.setAlpha(0);
++    const auto start = QPointF(rect.topLeft());
++    const auto end = horizontal ? QPointF(rect.left(), rect.bottom() + 1) : QPointF(rect.right() + 1, rect.top());
++    QLinearGradient tint(start, end);
++    tint.setColorAt(0, edge);
++    tint.setColorAt(0.47, sheen);
++    tint.setColorAt(1, edge);
++    painter.fillRect(rect, tint);
++}
++
++void paintDolphinPane(QPainter &painter, const QWidget &pane, GlassPane kind)
++{
++    const auto *window = pane.window();
++    const auto group = window->isActiveWindow() ? QPalette::Active : QPalette::Inactive;
++    const auto palette = window->palette();
++    const QColor base = palette.color(group, QPalette::Window);
++    QColor join = GlassSurface::body(base);
++    const bool opaque = window->isMaximized() || window->isFullScreen();
++    if (opaque) {
++        join.setAlpha(255);
++    }
++
++    const bool places = kind == GlassPane::Places;
++    const auto other = palette.color(group, places ? QPalette::Highlight : QPalette::Base);
++    QColor tint = KColorUtils::mix(base, other, places ? 0.11 : 0.23);
++    tint.setAlpha(opaque ? 255 : places ? 222 : 244);
++    QLinearGradient fill(0, 0, 0, qMax(1, pane.height()));
++    fill.setColorAt(0, join);
++    fill.setColorAt(0.24, tint);
++    fill.setColorAt(1, places ? join : tint);
++    painter.setCompositionMode(QPainter::CompositionMode_Source);
++    painter.fillRect(pane.rect(), fill);
++
++    if (places) {
++        // A soft separator faces the file view even when Places is docked on the right.
++        const bool onLeft = pane.mapTo(window, pane.rect().center()).x() < window->width() / 2;
++        const int x = onLeft ? pane.width() - 1 : 0;
++        QColor divider = palette.color(group, QPalette::WindowText);
++        divider.setAlpha(28);
++        QColor clear = divider;
++        clear.setAlpha(0);
++        QLinearGradient line(0, 0, 0, qMax(1, pane.height()));
++        line.setColorAt(0, clear);
++        line.setColorAt(0.15, divider);
++        line.setColorAt(0.85, divider);
++        line.setColorAt(1, clear);
++        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
++        painter.fillRect(QRect(x, 0, 1, pane.height()), line);
++    }
++}
++}
++
+ void Style::polish(QWidget *widget)
+ {
+     if (!widget) {
          return;
      }
  
@@ -297,10 +365,50 @@ index f0d4dfe..87eb032 100644
      // register widget to animations
      _animations->registerWidget(widget);
      _windowManager->registerWidget(widget);
-@@ -588,6 +601,17 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
+@@ -347,7 +422,30 @@ void Style::polish(QWidget *widget)
+     }
+ 
+     // scrollarea polishing is somewhat complex. It is moved to a dedicated method
+-    polishScrollArea(qobject_cast<QAbstractScrollArea *>(widget));
++    auto *scrollArea = qobject_cast<QAbstractScrollArea *>(widget);
++    polishScrollArea(scrollArea);
++
++    if (widget->window()->inherits("DolphinMainWindow")) {
++        // Use the actual scroll viewports so the tint also covers empty folders and split panes.
++        const auto installPane = [this](QWidget *pane, GlassPane kind) {
++            if (!pane || pane->property("_breeze_glass_pane").isValid()) {
++                return;
++            }
++            pane->setProperty("_breeze_glass_pane", QVariantList{
++                static_cast<int>(kind), pane->autoFillBackground(), pane->testAttribute(Qt::WA_OpaquePaintEvent)
++            });
++            pane->setAutoFillBackground(false);
++            pane->setAttribute(Qt::WA_OpaquePaintEvent, false);
++            addEventFilter(pane);
++        };
++        if (scrollArea && widget->inherits("PlacesPanel")) {
++            installPane(scrollArea->viewport(), GlassPane::Places);
++        } else if (scrollArea && widget->inherits("KItemListContainerViewport") && hasParent(widget, "DolphinView")) {
++            installPane(scrollArea->viewport(), GlassPane::FileList);
++        } else if ((widget->inherits("DolphinUrlNavigator") || widget->inherits("Search::Bar")) && !hasParent(widget, "QToolBar")) {
++            installPane(widget, GlassPane::Toolbar);
++        }
++    }
+ 
+     if (auto itemView = qobject_cast<QAbstractItemView *>(widget)) {
+         // enable mouse over effects in the viewport of the itemview
+@@ -588,6 +686,25 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
  //_______________________________________________________________
  void Style::unpolish(QWidget *widget)
  {
++    const auto pane = widget->property("_breeze_glass_pane").toList();
++    if (pane.size() == 3) {
++        widget->removeEventFilter(this);
++        widget->setAutoFillBackground(pane[1].toBool());
++        widget->setAttribute(Qt::WA_OpaquePaintEvent, pane[2].toBool());
++        widget->setProperty("_breeze_glass_pane", QVariant());
++    }
++
 +    const auto glassAttributes = widget->property("_breeze_glass_surface").toList();
 +    if (glassAttributes.size() == 2) {
 +        widget->removeEventFilter(this);
@@ -315,10 +423,34 @@ index f0d4dfe..87eb032 100644
      // register widget to animations
      _animations->unregisterWidget(widget);
      _frameShadowFactory->unregisterWidget(widget);
-@@ -1683,6 +1707,25 @@ bool Style::event(QEvent *e)
+@@ -1464,6 +1581,9 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
+             fcn = &Style::drawMenuItemControl;
+             break;
+         case CE_ToolBar:
++            if (widget && !widget->isWindow() && widget->window()->property("_breeze_glass_surface").isValid()) {
++                paintGlassRibbon(*painter, option->rect, option->palette, option->state & State_Horizontal);
++            }
+             fcn = &Style::emptyControl;
+             break;
+         case CE_ProgressBar:
+@@ -1683,6 +1803,39 @@ bool Style::event(QEvent *e)
  //_____________________________________________________________________
  bool Style::eventFilter(QObject *object, QEvent *event)
  {
++    if (event->type() == QEvent::Paint) {
++        const auto pane = object->property("_breeze_glass_pane").toList();
++        if (pane.size() == 3) {
++            auto *widget = static_cast<QWidget *>(object);
++            QPainter painter(widget);
++            painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());
++            const auto kind = static_cast<GlassPane>(pane[0].toInt());
++            if (kind == GlassPane::Toolbar) {
++                paintGlassRibbon(painter, widget->rect(), widget->palette(), true);
++            } else {
++                paintDolphinPane(painter, *widget, kind);
++            }
++        }
++    }
 +    if (event->type() == QEvent::Paint && object->property("_breeze_glass_surface").isValid()) {
 +        auto *window = qobject_cast<QMainWindow *>(object);
 +        if (window) {

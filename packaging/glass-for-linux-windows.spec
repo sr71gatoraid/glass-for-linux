@@ -1,6 +1,6 @@
 Name:           glass-for-linux-windows
 Version:        0.2.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Breeze controls with glass backgrounds for KDE Plasma
 License:        GPL-2.0-only AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND MIT
 Source0:        breeze-glass.tar.gz
@@ -44,6 +44,9 @@ install -Dm644 project/profiles/windows.json %{buildroot}%{_datadir}/glass-for-l
 %{_datadir}/glass-for-linux/windows.json
 
 %changelog
+* Sun Nov 29 2026 Glass for Linux contributors - 0.2.0-4
+- Add integrated toolbar, Dolphin navigation, Places, and file-list surfaces.
+
 * Sat Nov 28 2026 Glass for Linux contributors - 0.2.0-3
 - Match the blur strength on both sides of the title-bar join.
 

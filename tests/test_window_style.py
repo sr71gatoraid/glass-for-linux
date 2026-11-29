@@ -7,8 +7,9 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QLineEdit, QMainWindow, QPushButton, QScrollBar,
-    QStyle, QStyleFactory, QStyleOptionButton, QStyleOptionSlider, QVBoxLayout, QWidget,
+    QApplication, QCheckBox, QDockWidget, QGraphicsScene, QGraphicsView, QLineEdit,
+    QListWidget, QMainWindow, QPushButton, QScrollBar, QStyle, QStyleFactory,
+    QStyleOptionButton, QStyleOptionSlider, QStyleOptionToolBar, QVBoxLayout, QWidget,
 )
 
 
@@ -26,6 +27,60 @@ def render_button(style, palette):
     return image
 
 
+
+class DolphinMainWindow(QMainWindow):
+    pass
+
+
+class DolphinView(QWidget):
+    pass
+
+
+class PlacesPanel(QListWidget):
+    pass
+
+
+class KItemListContainerViewport(QGraphicsView):
+    pass
+
+
+def check_panes(app, style, toolbar):
+    image = QImage(180, 36, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(Qt.GlobalColor.transparent)
+    option = QStyleOptionToolBar()
+    option.rect = image.rect()
+    option.state = QStyle.StateFlag.State_Enabled | QStyle.StateFlag.State_Horizontal
+    option.palette = app.palette()
+    painter = QPainter(image)
+    style.drawControl(QStyle.ControlElement.CE_ToolBar, option, painter, toolbar)
+    painter.end()
+    assert image.pixelColor(90, 17).alpha() >= 35
+    assert image.pixelColor(90, 0).alpha() <= 3 and image.pixelColor(90, 35).alpha() <= 3
+
+    window = DolphinMainWindow()
+    dock = QDockWidget('Places', window)
+    places = PlacesPanel(dock)
+    dock.setWidget(places)
+    window.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, dock)
+    body = DolphinView(window)
+    body_layout = QVBoxLayout(body)
+    body_layout.setContentsMargins(0, 0, 0, 0)
+    file_view = KItemListContainerViewport(QGraphicsScene(body), body)
+    file_view.setFrameShape(file_view.Shape.NoFrame)
+    body_layout.addWidget(file_view)
+    window.setCentralWidget(body)
+    window.resize(600, 360)
+    window.show()
+    app.processEvents()
+    for view, expected in ((places, 222), (file_view, 244)):
+        pane = view.viewport()
+        assert not pane.autoFillBackground()
+        rendered = pane.grab().toImage()
+        alpha = rendered.pixelColor(rendered.width()//2, rendered.height()//3).alpha()
+        assert abs(alpha - expected) <= 2, (type(view).__name__, alpha, expected)
+    window.close()
+
+
 def main():
     app = QApplication(['glass-for-linux-style-test'])
     style = QStyleFactory.create('BreezeGlass')
@@ -34,7 +89,8 @@ def main():
     app.setStyle(style)
     window = QMainWindow()
     window.menuBar().addMenu('File')
-    window.addToolBar('Navigation').addAction('Open')
+    toolbar = window.addToolBar('Navigation')
+    toolbar.addAction('Open')
     central = QWidget()
     layout = QVBoxLayout(central)
     scrollbar = QScrollBar(Qt.Orientation.Horizontal)
@@ -68,10 +124,11 @@ def main():
     native_thumb = breeze.subControlRect(QStyle.ComplexControl.CC_ScrollBar, option,
                                          QStyle.SubControl.SC_ScrollBarSlider, scrollbar)
     assert thumb == native_thumb and scrollbar.rect().contains(thumb)
+    check_panes(app, style, toolbar)
     app.setStyle(breeze)
     assert not window.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
     assert not window.testAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
-    print('Continuous backdrop, native controls, and style restoration passed.')
+    print('Toolbar, Dolphin panes, native controls, and style restoration passed.')
 
 
 if __name__ == '__main__':
