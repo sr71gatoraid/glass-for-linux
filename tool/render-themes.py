@@ -37,7 +37,7 @@ def main(source, destination):
     for suffix, name in [('', 'Glass for Linux'), ('-popups', 'Glass for Linux with Popups')]:
         theme = destination/f'glass-for-linux{suffix}'
         theme.mkdir(parents=True, exist_ok=True)
-        metadata = {'KPlugin': {'Id': theme.name, 'Name': name, 'Version': '0.1.0',
+        metadata = {'KPlugin': {'Id': theme.name, 'Name': name, 'Version': '0.2.0',
                                'Description': 'Live glass surfaces for Plasma', 'License': 'LGPL'},
                     'X-Plasma-API': '6.0'}
         (theme/'metadata.json').write_text(json.dumps(metadata, indent=2)+'\n')
@@ -48,6 +48,8 @@ def main(source, destination):
             if suffix:
                 frame(source/'theme'/panel, theme/variant/'dialogs/background.svg',
                       profile['surfaces']['appletPopups']['tintAlpha'], popup=True)
+                frame(source/'theme'/panel, theme/variant/'widgets/background.svg',
+                      profile['surfaces']['desktopWidgets']['tintAlpha'], popup=True)
 
 
 if __name__ == '__main__':

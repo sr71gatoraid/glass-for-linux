@@ -2,7 +2,8 @@
   "version": 1,
   "surfaces": {
     "panel": {"tintAlpha": [0.53, 0.38, 0.56], "refraction": true},
-    "appletPopups": {"tintAlpha": [0.78, 0.68, 0.80], "refraction": false}
+    "appletPopups": {"tintAlpha": [0.78, 0.68, 0.80], "refraction": false},
+    "desktopWidgets": {"tintAlpha": [0.91, 0.85, 0.93]}
   },
   "kwin": {
     "BlurStrength": 12,

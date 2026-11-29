@@ -1,6 +1,6 @@
 Name:           glass-for-linux
 Version:        0.2.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Live glass refraction for KDE Plasma panels and applet popups
 License:        GPL-2.0-or-later AND LGPL-2.0-or-later
 Source0:        kwin-glass.tar.gz
@@ -47,6 +47,12 @@ python3 project/tool/render-themes.py project %{buildroot}%{_datadir}/plasma/des
 %{_datadir}/plasma/desktoptheme/glass-for-linux-popups/
 
 %changelog
+* Sun Nov 29 2026 Glass for Linux contributors - 0.2.0-3
+- Add desktop widget surfaces and manage optional GTK styling.
+
+* Sun Nov 29 2026 Glass for Linux contributors - 0.2.0-2
+- Bound live backdrop filtering and reuse matching window frame and body passes.
+
 * Sat Nov 28 2026 Glass for Linux contributors - 0.2.0-1
 - Add optional restoration and activation of the Qt window style.
 

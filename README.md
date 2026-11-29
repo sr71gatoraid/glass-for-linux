@@ -1,6 +1,6 @@
 # Glass for Linux
 
-Live backdrop refraction for the Plasma panel and, optionally, the launcher and other Plasma applet popups. The effect follows the declared shape of each floating surface to keep the glass fill and refraction aligned. The desktop's existing widget layout stays in place.
+Live backdrop refraction for the Plasma panel, with optional glass surfaces for Plasma popups, desktop widgets, and native apps. The compositor effect follows the shape each surface declares.
 
 ## Compatibility
 
@@ -16,7 +16,7 @@ The shared profile in `profiles/default.json` defines the panel and popup tint a
 Install the matching binary RPM, then run the profile tool as your normal desktop user.
 
 ```sh
-sudo dnf install ./dist/glass-for-linux-0.2.0-2.fc45.x86_64.rpm
+sudo dnf install ./dist/glass-for-linux-0.2.0-3.fc45.x86_64.rpm
 glass-for-linux apply --popups
 glass-for-linux status
 ```
@@ -28,17 +28,23 @@ Open the application launcher and a tray popup with a detailed window or wallpap
 Install the window companion RPM alongside the base package, then apply it as your desktop user.
 
 ```sh
-sudo dnf install ./dist/glass-for-linux-windows-0.2.0-4.fc45.x86_64.rpm
+sudo dnf install ./dist/glass-for-linux-windows-0.2.0-5.fc45.x86_64.rpm
 glass-for-linux windows apply
 ```
 
-The companion adds a KWin title-bar decoration and a native Qt 6 Widgets style. Floating title bars declare a refraction region and share a tint with the top of the client area. One continuous window backdrop spans the menu bar, toolbars, and body. Buttons, inputs, scrollbars, and window controls retain the original Breeze drawing and layout. Docked Qt toolbars get a soft sheen. Dolphin also styles its standalone path and search bars, Places sidebar, and folder viewports, including split views. Konsole retains its profile colors in the terminal area. Reopen applications that cache their style. GTK, Electron, and sandboxed apps use their own widget styles.
+The companion applies a continuous glass surface to floating Qt 6 main windows and dialogs. Native dropdowns, context menus, and submenus declare their own rounded backdrop. Toolbars, dock and status bars, tab frames, and standard list, tree, and table panes use the window's shared backdrop. Dolphin also styles its standalone path and search bars, Places sidebar, and folder viewports, including split views. The existing Breeze controls retain their drawing and layout. Reopen applications that cache their style.
+
+Editors, terminal text, media canvases, and app-defined content palettes keep their own backgrounds so text and media retain their contrast. Qt Quick applications can pick up the style on controls that use the KDE desktop style bridge. Qt Quick scenes, Qt 5, Electron, and sandboxed applications can draw their own interiors. A window with a KWin-drawn title bar can use the glass decoration regardless of its toolkit.
 
 Use `glass-for-linux windows restore` to restore only the window settings.
 
 By default KWin filters the focused application window's backdrop and retains the theme's tint on background windows. The panel and Plasma applet popups can still refract independently. Window frames and contents share the filter when their strengths match, and full-screen windows skip the backdrop. Refraction still adds GPU work relative to a stock opaque window. To enable independent live backdrops on background windows, set `ActiveWindowBackdropOnly=false` in `[Effect-glass-for-linux]` in `kwinrc` and reapply the preset.
 
 After upgrading from the first 0.2.0 RPM, reapply the preset to switch the running compositor to the updated plugin. The existing restore point still applies.
+
+## GTK 3 and GTK 4
+
+With the companion RPM installed, run `glass-for-linux gtk apply` and reopen GTK apps. The overlay adds a palette-aware sheen to standard title bars, toolbars, sidebars, window bodies, and menus. It uses GTK's own rendering. Live compositor refraction depends on a client declaring a backdrop region. `glass-for-linux gtk restore` removes the overlay import from your GTK stylesheets.
 
 ## Restore or uninstall
 

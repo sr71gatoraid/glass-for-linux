@@ -24,7 +24,7 @@ case "${1:-panel}" in
         archive=breeze-glass
         assets=glass-for-linux-window-assets
         patch="$project/patches/window-style.patch"
-        files=(profiles/windows.json packaging/breeze-glass.themerc)
+        files=(profiles/windows.json packaging/breeze-glass.themerc theme/gtk)
         ;;
     *)
         printf 'Usage: %s [panel|windows]\n' "$0" >&2

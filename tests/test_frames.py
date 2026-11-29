@@ -61,7 +61,9 @@ def main():
                 check_frame(output/theme/panel, 1904, 52, (90, 120))
             check_frame(output/'glass-for-linux-popups'/variant/'dialogs/background.svg',
                         640, 460, (160, 185))
-    print('Panel and popup frame checks passed.')
+            check_frame(output/'glass-for-linux-popups'/variant/'widgets/background.svg',
+                        310, 190, (205, 230))
+    print('Panel, popup, and desktop widget frame checks passed.')
 
 
 if __name__ == '__main__':

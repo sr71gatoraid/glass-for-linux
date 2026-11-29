@@ -1,6 +1,6 @@
 Name:           glass-for-linux-windows
 Version:        0.2.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Breeze controls with glass backgrounds for KDE Plasma
 License:        GPL-2.0-only AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND MIT
 Source0:        breeze-glass.tar.gz
@@ -35,6 +35,7 @@ install -Dm755 %{_vpath_builddir}/bin/breezeglass6.so %{buildroot}%{_libdir}/qt6
 install -Dm755 %{_vpath_builddir}/bin/org.kde.breeze.glass.so %{buildroot}%{_libdir}/qt6/plugins/org.kde.kdecoration3/org.kde.breeze.glass.so
 install -Dm644 project/packaging/breeze-glass.themerc %{buildroot}%{_datadir}/kstyle/themes/breeze-glass.themerc
 install -Dm644 project/profiles/windows.json %{buildroot}%{_datadir}/glass-for-linux/windows.json
+install -Dm644 -t %{buildroot}%{_datadir}/glass-for-linux/gtk project/theme/gtk/gtk-*.css
 
 %files
 %license LICENSES/GPL-2.0-only.txt LICENSES/GPL-2.0-or-later.txt LICENSES/GPL-3.0-only.txt LICENSES/LicenseRef-KDE-Accepted-GPL.txt LICENSES/MIT.txt
@@ -42,8 +43,12 @@ install -Dm644 project/profiles/windows.json %{buildroot}%{_datadir}/glass-for-l
 %{_libdir}/qt6/plugins/org.kde.kdecoration3/org.kde.breeze.glass.so
 %{_datadir}/kstyle/themes/breeze-glass.themerc
 %{_datadir}/glass-for-linux/windows.json
+%{_datadir}/glass-for-linux/gtk/
 
 %changelog
+* Sun Nov 29 2026 Glass for Linux contributors - 0.2.0-5
+- Style Qt menus, dropdowns, dialogs and shared panes. Add optional GTK surfaces.
+
 * Sun Nov 29 2026 Glass for Linux contributors - 0.2.0-4
 - Add integrated toolbar, Dolphin navigation, Places, and file-list surfaces.
 

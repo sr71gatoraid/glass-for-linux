@@ -7,9 +7,9 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QDockWidget, QGraphicsScene, QGraphicsView, QLineEdit,
-    QListWidget, QMainWindow, QPushButton, QScrollBar, QStyle, QStyleFactory,
-    QStyleOptionButton, QStyleOptionSlider, QStyleOptionToolBar, QVBoxLayout, QWidget,
+    QApplication, QCheckBox, QComboBox, QDialog, QDockWidget, QGraphicsScene, QGraphicsView, QLineEdit,
+    QListWidget, QMainWindow, QMenu, QPushButton, QScrollBar, QStyle, QStyleFactory,
+    QStyleOptionButton, QStyleOptionSlider, QStyleOptionToolBar, QTreeWidget, QVBoxLayout, QWidget,
 )
 
 
@@ -80,6 +80,45 @@ def check_panes(app, style, toolbar):
         assert abs(alpha - expected) <= 2, (type(view).__name__, alpha, expected)
     window.close()
 
+def check_shared_surfaces(app):
+    dialog = QDialog()
+    dialog.resize(320, 180)
+    dialog.show()
+    app.processEvents()
+    image = dialog.grab().toImage()
+    assert 228 <= image.pixelColor(image.width()//2, image.height()-8).alpha() <= 235
+    dialog.close()
+
+    window = QMainWindow()
+    tree = QTreeWidget(window)
+    window.setCentralWidget(tree)
+    toolbar = window.addToolBar('Selection')
+    combo = QComboBox(toolbar)
+    combo.addItems(['One', 'Two', 'Three'])
+    toolbar.addWidget(combo)
+    window.resize(480, 300)
+    window.show()
+    app.processEvents()
+    assert not tree.viewport().autoFillBackground()
+
+    menu = QMenu(window)
+    menu.addAction('First')
+    menu.addAction('Second')
+    menu.show()
+    app.processEvents()
+    preview = menu.grab().toImage()
+    assert 215 <= preview.pixelColor(preview.width()-8, preview.height()//2).alpha() <= 240
+    menu.close()
+
+    combo.showPopup()
+    app.processEvents()
+    popup = combo.view().window()
+    assert popup.inherits('QComboBoxPrivateContainer')
+    assert popup.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    assert not combo.view().viewport().autoFillBackground()
+    combo.hidePopup()
+    window.close()
+
 
 def main():
     app = QApplication(['glass-for-linux-style-test'])
@@ -125,10 +164,11 @@ def main():
                                          QStyle.SubControl.SC_ScrollBarSlider, scrollbar)
     assert thumb == native_thumb and scrollbar.rect().contains(thumb)
     check_panes(app, style, toolbar)
+    check_shared_surfaces(app)
     app.setStyle(breeze)
     assert not window.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
     assert not window.testAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
-    print('Toolbar, Dolphin panes, native controls, and style restoration passed.')
+    print('Qt menus, dropdowns, dialogs, shared panes, native controls, and restoration passed.')
 
 
 if __name__ == '__main__':
