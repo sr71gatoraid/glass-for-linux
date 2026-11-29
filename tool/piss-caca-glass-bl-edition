@@ -12,8 +12,8 @@ import tempfile
 import time
 
 PROJECT_NAME = 'Piss Caca glass bl edition'
-EFFECT = 'glass_for_linux_v3'
-LEGACY_EFFECTS = ('glass_for_linux', 'glass_for_linux_v2')
+EFFECT = 'glass_for_linux_v4'
+LEGACY_EFFECTS = ('glass_for_linux', 'glass_for_linux_v2', 'glass_for_linux_v3')
 GROUP = 'Effect-glass-for-linux'
 CONFLICTS = ('blur', 'glass', 'better_blur', 'better_blur_dx', 'better_blur_dx_local', 'forceblur', *LEGACY_EFFECTS)
 EFFECTS = 'org.kde.kwin.Effects'

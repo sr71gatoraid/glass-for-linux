@@ -1,0 +1,21 @@
+# KDE file managers, desktop utilities, and system tools shipped with Fedora KDE.
+org.kde.ark
+org.kde.discover
+org.kde.dolphin
+org.kde.filelight
+org.kde.gwenview
+org.kde.kcalc
+org.kde.kcharselect
+org.kde.kdialog
+org.kde.kfind
+org.kde.kfontview
+org.kde.khelpcenter
+org.kde.kinfocenter
+org.kde.kjournaldbrowser
+org.kde.kmenuedit
+org.kde.konsole
+org.kde.krusader
+org.kde.partitionmanager
+org.kde.plasma-systemmonitor
+org.kde.plasma-welcome
+org.kde.systemsettings

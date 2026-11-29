@@ -46,7 +46,7 @@ index d4005f2..6870911 100644
  
  target_link_libraries(breezedecoration
 diff --git a/kdecoration/breeze.json b/kdecoration/breeze.json
-index 1a214c7..f4c763b 100644
+index 1a214c7..9528827 100644
 --- a/kdecoration/breeze.json
 +++ b/kdecoration/breeze.json
 @@ -55,7 +55,7 @@
@@ -708,19 +708,34 @@ index 4429f45..9168df3 100644
  
      //* pixel metrics
 diff --git a/kstyle/breezestyleplugin.cpp b/kstyle/breezestyleplugin.cpp
-index 0b9cd7d..649ec19 100644
+index 0b9cd7d..2a0ec2c 100644
 --- a/kstyle/breezestyleplugin.cpp
 +++ b/kstyle/breezestyleplugin.cpp
-@@ -14,7 +14,7 @@ namespace Breeze
+@@ -6,15 +6,22 @@
+ 
+ #include "breezestyleplugin.h"
+ #include "breezestyle.h"
++#include "nativeglassapps.h"
+ 
+ #include <QApplication>
++#include <QStyleFactory>
+ 
+ namespace Breeze
+ {
  //_________________________________________________
  QStyle *StylePlugin::create(const QString &key)
  {
 -    if (key.compare(QLatin1String("breeze"), Qt::CaseInsensitive) == 0) {
 +    if (key.compare(QLatin1String("breezeglass"), Qt::CaseInsensitive) == 0) {
++        const auto apps = NativeGlassApps::readList();
++        if (!NativeGlassApps::includes(apps, QGuiApplication::desktopFileName(), QCoreApplication::applicationFilePath())
++            && !NativeGlassApps::includes(apps, QCoreApplication::applicationName(), QString())) {
++            return QStyleFactory::create(QStringLiteral("Breeze"));
++        }
          return new Style;
      }
      return nullptr;
-@@ -23,7 +23,7 @@ QStyle *StylePlugin::create(const QString &key)
+@@ -23,7 +30,7 @@ QStyle *StylePlugin::create(const QString &key)
  //_________________________________________________
  QStringList StylePlugin::keys() const
  {

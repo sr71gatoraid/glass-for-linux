@@ -122,6 +122,16 @@ def check_shared_surfaces(app):
 
 def main():
     app = QApplication(['glass-for-linux-style-test'])
+    app.setDesktopFileName('com.anthropic.Claude')
+    excluded_style = QStyleFactory.create('BreezeGlass')
+    assert excluded_style is not None
+    app.setStyle(excluded_style)
+    excluded = QMainWindow()
+    excluded.show()
+    app.processEvents()
+    assert not excluded.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    excluded.close()
+    app.setDesktopFileName('org.kde.dolphin')
     style = QStyleFactory.create('BreezeGlass')
     breeze = QStyleFactory.create('Breeze')
     assert breeze is not None and style is not None, QStyleFactory.keys()

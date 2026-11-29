@@ -1,5 +1,5 @@
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 0858723..e55ff7d 100644
+index 0858723..d82e8e5 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -1,5 +1,5 @@
@@ -13,24 +13,25 @@ index 0858723..e55ff7d 100644
      if(GLASS_KWIN_68)
          target_compile_definitions(glass PRIVATE GLASS_KWIN_68)
      endif()
-+    set_target_properties(glass PROPERTIES OUTPUT_NAME glass_for_linux_v3)
++    set_target_properties(glass PROPERTIES OUTPUT_NAME glass_for_linux_v4)
      install(TARGETS glass DESTINATION ${KDE_INSTALL_PLUGINDIR}/kwin/effects/plugins)
  endif()
  if(GLASS_X11)
 diff --git a/src/blur.cpp b/src/blur.cpp
-index 008a89c..7c31dc2 100644
+index 008a89c..1465c6a 100644
 --- a/src/blur.cpp
 +++ b/src/blur.cpp
-@@ -9,6 +9,8 @@
+@@ -9,6 +9,9 @@
  #include "blur.h"
  // KConfigSkeleton
  #include "blurconfig.h"
++#include "nativeglassapps.h"
 +
 +#include <QScopeGuard>
  #include "settings.h"
  
  #include "core/pixelgrid.h"
-@@ -364,11 +366,6 @@ void BlurEffect::reconfigure(ReconfigureFlags flags)
+@@ -364,11 +367,6 @@ void BlurEffect::reconfigure(ReconfigureFlags flags)
          m_settings.general.dockBlurStrength,
          m_settings.general.dockNoiseStrength
      );
@@ -42,7 +43,7 @@ index 008a89c..7c31dc2 100644
      m_expandSize = std::max({
          m_contentBlurSettings.expandSize,
          m_decorationBlurSettings.expandSize,
-@@ -387,14 +384,9 @@ void BlurEffect::reconfigure(ReconfigureFlags flags)
+@@ -387,14 +385,10 @@ void BlurEffect::reconfigure(ReconfigureFlags flags)
          m_settings.general.contrast,
          m_settings.general.brightness
      );
@@ -54,11 +55,12 @@ index 008a89c..7c31dc2 100644
 -
      m_whitelist = (m_settings.forceBlur.windowClassMatchingMode == WindowClassMatchingMode::Whitelist);
      m_windowClasses = m_settings.forceBlur.windowClasses;
++    m_nativeApplications = NativeGlassApps::readList();
 +    m_applicationOpacity = std::clamp(BlurConfig::applicationWindowOpacity(), 70, 100) / 100.0;
  
      if (m_valid) {
          const auto stackingOrder = effects->stackingOrder();
-@@ -540,7 +532,20 @@ void BlurEffect::updateBlurRegion(EffectWindow *w)
+@@ -540,7 +534,20 @@ void BlurEffect::updateBlurRegion(EffectWindow *w)
  #endif
      }
  
@@ -80,7 +82,7 @@ index 008a89c..7c31dc2 100644
          BlurEffectData &data = m_windows[w];
          data.content = content;
          data.frame = frame;
-@@ -551,7 +556,10 @@ void BlurEffect::updateBlurRegion(EffectWindow *w)
+@@ -551,7 +558,10 @@ void BlurEffect::updateBlurRegion(EffectWindow *w)
          if (!data.blurItem) {
              data.blurItem = std::make_unique<BackgroundEffectItem>(w->windowItem());
          }
@@ -92,7 +94,7 @@ index 008a89c..7c31dc2 100644
          data.blurItem->setEffectBoundingRect(blurRegion(w).boundingRect());
  #endif
      } else {
-@@ -598,6 +606,18 @@ void BlurEffect::slotWindowAdded(EffectWindow *w)
+@@ -598,6 +608,24 @@ void BlurEffect::slotWindowAdded(EffectWindow *w)
          updateBlurRegion(w);
      });
  
@@ -105,13 +107,19 @@ index 008a89c..7c31dc2 100644
 +    };
 +    if ((w->isNormalWindow() || w->isDialog()) && !w->isDock() && !w->isAppletPopup()) {
 +        connect(w->window(), &Window::activeChanged, this, refreshBackdrop);
++        const auto refreshApplication = [this, w]() {
++            updateBlurRegion(w);
++            w->addRepaintFull();
++        };
++        connect(w->window(), &Window::windowClassChanged, this, refreshApplication);
++        connect(w->window(), &Window::desktopFileNameChanged, this, refreshApplication);
 +    }
 +    connect(w->window(), &Window::fullScreenChanged, this, refreshBackdrop);
 +
      updateBlurRegion(w);
      repaintDynamicCorners();
  }
-@@ -725,7 +745,7 @@ BorderRadius BlurEffect::effectiveWindowCornerRadius(EffectWindow *w, const Bord
+@@ -725,7 +753,7 @@ BorderRadius BlurEffect::effectiveWindowCornerRadius(EffectWindow *w, const Bord
      } else if (w->isDock()) {
          topCornerRadius = m_settings.roundedCorners.dockRadius;
          bottomCornerRadius = m_settings.roundedCorners.dockRadius;
@@ -120,7 +128,7 @@ index 008a89c..7c31dc2 100644
          topCornerRadius = m_settings.roundedCorners.menuRadius;
          bottomCornerRadius = m_settings.roundedCorners.menuRadius;
      } else if (roundWindowCorners) {
-@@ -926,7 +946,7 @@ BlurRegion BlurEffect::blurRegion(EffectWindow *w, const BorderRadius *fallbackC
+@@ -926,7 +954,7 @@ BlurRegion BlurEffect::blurRegion(EffectWindow *w, const BorderRadius *fallbackC
  
  QRectF BlurEffect::dynamicCornerRect(EffectWindow *w) const
  {
@@ -129,7 +137,7 @@ index 008a89c..7c31dc2 100644
          const BlurRegion region = blurRegion(w);
          if (!region.isEmpty()) {
              return QRectF(region.boundingRect()).translated(w->pos());
-@@ -971,6 +991,10 @@ void BlurEffect::prePaintWindow(EffectWindow *w, WindowPrePaintData &data, std::
+@@ -971,6 +999,10 @@ void BlurEffect::prePaintWindow(EffectWindow *w, WindowPrePaintData &data, std::
      effects->prePaintWindow(w, data, presentTime);
  #endif
  
@@ -140,7 +148,7 @@ index 008a89c..7c31dc2 100644
      const QRegion oldOpaque = data.opaque;
      if (data.opaque.intersects(m_currentDeviceBlur)) {
          QRegion newOpaque;
-@@ -1002,7 +1026,7 @@ void BlurEffect::prePaintWindow(EffectWindow *w, WindowPrePaintData &data, std::
+@@ -1002,7 +1034,7 @@ void BlurEffect::prePaintWindow(EffectWindow *w, WindowPrePaintData &data, std::
  void BlurEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
  {
      effects->prePaintWindow(view, w, data);
@@ -149,7 +157,7 @@ index 008a89c..7c31dc2 100644
          data.setTranslucent();
      }
  }
-@@ -1011,6 +1035,10 @@ void BlurEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePain
+@@ -1011,6 +1043,10 @@ void BlurEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePain
  {
      effects->prePaintWindow(view, w, data, presentTime);
  
@@ -160,7 +168,7 @@ index 008a89c..7c31dc2 100644
      const Region blurArea = view->mapToDeviceCoordinatesAligned(
          QRectF(blurRegion(w).boundingRect()).translated(w->pos())
      );
-@@ -1040,28 +1068,35 @@ void BlurEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePain
+@@ -1040,28 +1076,41 @@ void BlurEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePain
  #endif
  #endif
  
@@ -174,19 +182,25 @@ index 008a89c..7c31dc2 100644
 -
 -    if (w->isDesktop()) {
 -        return false;
-+    if (!BlurConfig::activeWindowBackdropOnly() || w->isDock() || w->isAppletPopup()) {
++    if (w->isDock() || w->isAppletPopup() || !(w->isNormalWindow() || w->isDialog())) {
 +        return true;
      }
-+    return !(w->isNormalWindow() || w->isDialog()) || w->window()->isActive();
++    return isAllowedApplication(w) && (!BlurConfig::activeWindowBackdropOnly() || w->window()->isActive());
 +}
 +
++bool BlurEffect::isAllowedApplication(const EffectWindow *w) const
++{
++    const auto *window = w->window();
++    return NativeGlassApps::includes(m_nativeApplications, window->desktopFileName(), window->resourceClass());
++}
+ 
 +bool BlurEffect::usesApplicationOpacity(const EffectWindow *w) const
 +{
 +    return m_applicationOpacity < 1.0 && !w->isDeleted() && !w->isFullScreen()
 +        && !w->isDock() && !w->isAppletPopup() && (w->isNormalWindow() || w->isDialog())
-+        && matchesWindowRules(w);
++        && isAllowedApplication(w) && matchesWindowRules(w);
 +}
- 
++
 +bool BlurEffect::matchesWindowRules(const EffectWindow *w) const
 +{
      const auto windowClass = w->window()->resourceClass();
@@ -208,7 +222,7 @@ index 008a89c..7c31dc2 100644
      if ((m_whitelist && !matches) || (!m_whitelist && matches)) {
          return false;
      }
-@@ -1074,7 +1109,20 @@ bool BlurEffect::shouldBlur(const EffectWindow *w, int mask, const WindowPaintDa
+@@ -1074,7 +1123,20 @@ bool BlurEffect::shouldBlur(const EffectWindow *w, int mask, const WindowPaintDa
          }
      }
  
@@ -230,7 +244,7 @@ index 008a89c..7c31dc2 100644
      bool translated = data.xTranslation() || data.yTranslation();
  
      if ((scaled || (translated || (mask & PAINT_WINDOW_TRANSFORMED))) && !w->data(WindowForceBlurRole).toBool()) {
-@@ -1088,7 +1136,16 @@ DrawWindowResult BlurEffect::drawWindow(const RenderTarget &renderTarget, const
+@@ -1088,7 +1150,16 @@ DrawWindowResult BlurEffect::drawWindow(const RenderTarget &renderTarget, const
  {
      blur(renderTarget, viewport, w, mask, deviceRegion, data);
  
@@ -248,7 +262,7 @@ index 008a89c..7c31dc2 100644
      return effects->drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
  }
  
-@@ -1136,7 +1193,6 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1136,7 +1207,6 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
      }
  
      BlurEffectData &blurInfo = it->second;
@@ -256,7 +270,7 @@ index 008a89c..7c31dc2 100644
      if (!shouldBlur(w, mask, data)) {
          return;
      }
-@@ -1181,12 +1237,16 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1181,12 +1251,16 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
      const float upsampleOffset = w->isDock() ? m_dockUpsampleOffset : m_upsampleOffset;
      const BlurPipelineSettings &combinedBlurSettings =
          (contentShape.isEmpty() && !frameShape.isEmpty()) ? m_decorationBlurSettings : contentBlurSettings;
@@ -279,7 +293,7 @@ index 008a89c..7c31dc2 100644
      const QRect backgroundRect = effectShape.boundingRect();
  #ifdef GLASS_X11
      const QRect scaledBackgroundRect = snapToPixelGrid(scaledRect(backgroundRect, viewport.scale()));
-@@ -1241,11 +1301,10 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1241,11 +1315,10 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
  #endif
      };
  
@@ -294,7 +308,7 @@ index 008a89c..7c31dc2 100644
          return;
      }
  
-@@ -1256,12 +1315,13 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1256,12 +1329,13 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
          textureFormat = renderTarget.texture()->internalFormat();
      }
  
@@ -310,7 +324,7 @@ index 008a89c..7c31dc2 100644
              auto texture = GLTexture::allocate(textureFormat, (backgroundRect.size() / (1 << i)).expandedTo(QSize(1, 1)));
              if (!texture) {
                  qCWarning(KWIN_BLUR) << "Failed to allocate an offscreen texture";
-@@ -1400,7 +1460,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1400,7 +1474,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
          };
  
          appendScreenGeometry(effectiveContentShape);
@@ -319,7 +333,7 @@ index 008a89c..7c31dc2 100644
              appendScreenGeometry(effectiveFrameShape);
          }
  
-@@ -1483,11 +1543,13 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1483,11 +1557,13 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
      const QVector2D halfpixel(0.5 / renderInfo.framebuffers[1]->colorAttachment()->width(),
                                0.5 / renderInfo.framebuffers[1]->colorAttachment()->height());
  
@@ -337,7 +351,7 @@ index 008a89c..7c31dc2 100644
      };
  #ifdef GLASS_X11
      const QRectF nativeBox = snapToPixelGridF(scaledRect(transformedRect, viewport.scale()))
-@@ -1499,7 +1561,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1499,7 +1575,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
                                  .translated(-scaledBackgroundRect.topLeft());
  #endif
      const BorderRadius nativeCornerRadius = cornerRadius.scaled(viewport.scale()).rounded();
@@ -346,7 +360,7 @@ index 008a89c..7c31dc2 100644
          (m_settings.refraction.excludeDocks && w->isDock()) ||
          (m_settings.refraction.excludeTooltips && w->isTooltip()) ||
          (m_settings.refraction.excludeOSD && (w->isNotification() || w->isOnScreenDisplay())) ||
-@@ -1513,7 +1575,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1513,7 +1589,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
              !w->isMenu() &&
              !w->isDropdownMenu() &&
              !w->isPopupMenu() &&
@@ -355,7 +369,7 @@ index 008a89c..7c31dc2 100644
  
      m_roundedOnscreenPass.shader->setUniform(m_roundedOnscreenPass.mvpMatrixLocation, projectionMatrix);
      m_roundedOnscreenPass.shader->setUniform(m_roundedOnscreenPass.colorMatrixLocation, colorMatrix);
-@@ -1616,12 +1678,12 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1616,12 +1692,12 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
      const float contentTintStrength = tintStrengthForRegion(contentShape.isEmpty() && !frameShape.isEmpty());
      const float frameTintStrength = tintStrengthForRegion(true);
  
@@ -374,7 +388,7 @@ index 008a89c..7c31dc2 100644
  
      if (splitRenderRegions && frameVertexCount > 0) {
          GLTexture *frameBlurredTexture = splitBlurSettings ? runBlurPass(m_decorationBlurSettings) : contentBlurredTexture;
-@@ -1647,11 +1709,11 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1647,11 +1723,11 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
              glBlendFunc(GL_ONE, GL_ONE);
          }
  
@@ -388,7 +402,7 @@ index 008a89c..7c31dc2 100644
                              6 + contentVertexCount,
                              frameVertexCount);
          }
-@@ -1662,6 +1724,20 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1662,6 +1738,20 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
      vbo->unbindArrays();
  }
  
@@ -409,7 +423,7 @@ index 008a89c..7c31dc2 100644
  bool BlurEffect::isActive() const
  {
      return m_valid && !effects->isScreenLocked();
-@@ -1669,7 +1745,8 @@ bool BlurEffect::isActive() const
+@@ -1669,7 +1759,8 @@ bool BlurEffect::isActive() const
  
  bool BlurEffect::blocksDirectScanout() const
  {
@@ -420,7 +434,7 @@ index 008a89c..7c31dc2 100644
  
  bool BlurEffect::shouldFlattenCorner(KWin::EffectWindow *w, Qt::Corner corner) const {
 diff --git a/src/blur.h b/src/blur.h
-index 829f361..70cb323 100644
+index 829f361..b752814 100644
 --- a/src/blur.h
 +++ b/src/blur.h
 @@ -115,6 +115,7 @@ public:
@@ -431,17 +445,18 @@ index 829f361..70cb323 100644
  
      int requestedEffectChainPosition() const override
      {
-@@ -152,6 +153,9 @@ private:
+@@ -152,6 +153,10 @@ private:
      QRectF dynamicCornerRect(EffectWindow *w) const;
      BlurRegion decorationBlurRegion(const EffectWindow *w) const;
      bool decorationSupportsBlurBehind(const EffectWindow *w) const;
 +    bool allowsBackdrop(const EffectWindow *w) const;
 +    bool matchesWindowRules(const EffectWindow *w) const;
 +    bool usesApplicationOpacity(const EffectWindow *w) const;
++    bool isAllowedApplication(const EffectWindow *w) const;
      bool shouldBlur(const EffectWindow *w, int mask, const WindowPaintData &data) const;
      void updateBlurRegion(EffectWindow *w);
      void repaintDynamicCorners();
-@@ -249,11 +253,11 @@ private:
+@@ -249,11 +254,12 @@ private:
      float m_upsampleOffset = 1.0f;
      float m_dockBlurRadius = 1.0f;
      float m_dockUpsampleOffset = 1.0f;
@@ -451,6 +466,7 @@ index 829f361..70cb323 100644
      BlurPipelineSettings m_dockBlurSettings{};
      QStringList m_windowClasses;
 +    qreal m_applicationOpacity = 1.0;
++    QSet<QString> m_nativeApplications;
      bool m_whitelist;
  
      struct OffsetStruct
@@ -491,7 +507,7 @@ index 22a5179..2d75869 100644
      KF6::KCMUtils
      KF6::CoreAddons
 diff --git a/src/kcm/blur_config.cpp b/src/kcm/blur_config.cpp
-index b082e98..2670433 100644
+index b082e98..6ceb15b 100644
 --- a/src/kcm/blur_config.cpp
 +++ b/src/kcm/blur_config.cpp
 @@ -123,7 +123,7 @@ void BlurEffectConfig::save()
@@ -499,7 +515,7 @@ index b082e98..2670433 100644
          interface.reconfigureEffect(QStringLiteral("glass_x11"));
      } else {
 -        interface.reconfigureEffect(QStringLiteral("glass"));
-+        interface.reconfigureEffect(QStringLiteral("glass_for_linux_v3"));
++        interface.reconfigureEffect(QStringLiteral("glass_for_linux_v4"));
      }
  }
  

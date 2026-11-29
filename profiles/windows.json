@@ -1,6 +1,6 @@
 {
   "kwinrc": {
-    "org.kde.kdecoration2": {"library": "org.kde.breeze.glass"},
+    "org.kde.kdecoration2": {"library": "org.kde.breeze"},
     "Effect-glass-for-linux": {
       "RefractionExcludeWindows": "false",
       "ApplicationWindowOpacity": "82",

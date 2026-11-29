@@ -1,6 +1,6 @@
 Name:           glass-for-linux
 Version:        0.2.0
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Piss Caca glass bl edition - Live glass refraction for KDE Plasma panels and applet popups
 License:        GPL-2.0-or-later AND LGPL-2.0-or-later
 Source0:        kwin-glass.tar.gz
@@ -23,6 +23,7 @@ optional applet-popup profile and per-user restoration of previous settings.
 %prep
 %setup -q -n kwin-glass -a 1
 %patch -P 0 -p1
+install -m644 project/common/nativeglassapps.h src/nativeglassapps.h
 
 %build
 %cmake -G Ninja -DGLASS_X11=OFF -DGLASS_WAYLAND=ON
@@ -33,6 +34,7 @@ optional applet-popup profile and per-user restoration of previous settings.
 mv %{buildroot}%{_datadir}/locale/fr/LC_MESSAGES/kwin_effects_glass.mo %{buildroot}%{_datadir}/locale/fr/LC_MESSAGES/glass_for_linux.mo
 install -Dm755 project/tool/piss-caca-glass-bl-edition %{buildroot}%{_bindir}/piss-caca-glass-bl-edition
 ln -s piss-caca-glass-bl-edition %{buildroot}%{_bindir}/glass-for-linux
+install -Dm644 project/profiles/native-apps.list %{buildroot}%{_datadir}/glass-for-linux/native-apps.list
 install -Dm644 project/profiles/default.json %{buildroot}%{_datadir}/glass-for-linux/default.json
 python3 project/tool/render-themes.py project %{buildroot}%{_datadir}/plasma/desktoptheme
 %find_lang glass_for_linux
@@ -42,14 +44,18 @@ python3 project/tool/render-themes.py project %{buildroot}%{_datadir}/plasma/des
 %doc project/README.md project/NOTICE.md
 %{_bindir}/glass-for-linux
 %{_bindir}/piss-caca-glass-bl-edition
-%{_libdir}/qt6/plugins/kwin/effects/plugins/glass_for_linux_v3.so
+%{_libdir}/qt6/plugins/kwin/effects/plugins/glass_for_linux_v4.so
 %{_libdir}/qt6/plugins/kwin/effects/configs/glass_for_linux_config.so
 %dir %{_datadir}/glass-for-linux
 %{_datadir}/glass-for-linux/default.json
+%{_datadir}/glass-for-linux/native-apps.list
 %{_datadir}/plasma/desktoptheme/glass-for-linux/
 %{_datadir}/plasma/desktoptheme/glass-for-linux-popups/
 
 %changelog
+* Sun Nov 29 2026 Piss Caca glass bl edition contributors - 0.2.0-6
+- Restrict application glass to an explicit native-application list.
+
 * Sun Nov 29 2026 Piss Caca glass bl edition contributors - 0.2.0-5
 - Add compositor translucency and focused window backdrops for opaque clients.
 

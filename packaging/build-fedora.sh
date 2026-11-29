@@ -15,7 +15,7 @@ case "${1:-panel}" in
         archive=kwin-glass
         assets=glass-for-linux-assets
         patch="$project/patches/kwin-glass.patch"
-        files=(COPYING README.md NOTICE.md packaging/LICENSE-Breeze profiles/default.json theme tool/render-themes.py tool/piss-caca-glass-bl-edition)
+        files=(COPYING README.md NOTICE.md packaging/LICENSE-Breeze profiles/default.json profiles/native-apps.list common/nativeglassapps.h theme tool/render-themes.py tool/piss-caca-glass-bl-edition)
         ;;
     windows)
         spec=glass-for-linux-windows
@@ -24,7 +24,7 @@ case "${1:-panel}" in
         archive=breeze-glass
         assets=glass-for-linux-window-assets
         patch="$project/patches/window-style.patch"
-        files=(profiles/windows.json packaging/breeze-glass.themerc theme/gtk)
+        files=(profiles/windows.json common/nativeglassapps.h packaging/breeze-glass.themerc theme/gtk)
         ;;
     *)
         printf 'Usage: %s [panel|windows]\n' "$0" >&2
