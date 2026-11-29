@@ -1,5 +1,5 @@
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 0858723..67bcf28 100644
+index 0858723..e1b8149 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -1,5 +1,5 @@
@@ -13,15 +13,80 @@ index 0858723..67bcf28 100644
      if(GLASS_KWIN_68)
          target_compile_definitions(glass PRIVATE GLASS_KWIN_68)
      endif()
-+    set_target_properties(glass PROPERTIES OUTPUT_NAME glass_for_linux)
++    set_target_properties(glass PROPERTIES OUTPUT_NAME glass_for_linux_v2)
      install(TARGETS glass DESTINATION ${KDE_INSTALL_PLUGINDIR}/kwin/effects/plugins)
  endif()
  if(GLASS_X11)
 diff --git a/src/blur.cpp b/src/blur.cpp
-index 008a89c..922ec28 100644
+index 008a89c..812e301 100644
 --- a/src/blur.cpp
 +++ b/src/blur.cpp
-@@ -725,7 +725,7 @@ BorderRadius BlurEffect::effectiveWindowCornerRadius(EffectWindow *w, const Bord
+@@ -364,11 +364,6 @@ void BlurEffect::reconfigure(ReconfigureFlags flags)
+         m_settings.general.dockBlurStrength,
+         m_settings.general.dockNoiseStrength
+     );
+-    m_maxIterationCount = std::max({
+-        m_contentBlurSettings.iterationCount,
+-        m_decorationBlurSettings.iterationCount,
+-        m_dockBlurSettings.iterationCount,
+-    });
+     m_expandSize = std::max({
+         m_contentBlurSettings.expandSize,
+         m_decorationBlurSettings.expandSize,
+@@ -387,12 +382,6 @@ void BlurEffect::reconfigure(ReconfigureFlags flags)
+         m_settings.general.contrast,
+         m_settings.general.brightness
+     );
+-#if PLASMA_VERSION >= 0x060404 && !defined(GLASS_X11)
+-    for (auto &[window, data] : m_windows) {
+-        data.blurItem->setPixelsToExpandRepaintsBelowOpaqueRegions(m_expandSize);
+-    }
+-#endif
+-
+     m_whitelist = (m_settings.forceBlur.windowClassMatchingMode == WindowClassMatchingMode::Whitelist);
+     m_windowClasses = m_settings.forceBlur.windowClasses;
+ 
+@@ -540,7 +529,7 @@ void BlurEffect::updateBlurRegion(EffectWindow *w)
+ #endif
+     }
+ 
+-    if (content.has_value() || frame.has_value()) {
++    if (allowsBackdrop(w) && (content.has_value() || frame.has_value())) {
+         BlurEffectData &data = m_windows[w];
+         data.content = content;
+         data.frame = frame;
+@@ -551,7 +540,10 @@ void BlurEffect::updateBlurRegion(EffectWindow *w)
+         if (!data.blurItem) {
+             data.blurItem = std::make_unique<BackgroundEffectItem>(w->windowItem());
+         }
+-        data.blurItem->setPixelsToExpandRepaintsBelowOpaqueRegions(m_expandSize);
++        const auto &settings = w->isDock() ? m_dockBlurSettings : m_contentBlurSettings;
++        const int expandSize = std::max(content ? settings.expandSize : 0,
++                                        frame ? m_decorationBlurSettings.expandSize : 0);
++        data.blurItem->setPixelsToExpandRepaintsBelowOpaqueRegions(expandSize);
+         data.blurItem->setEffectBoundingRect(blurRegion(w).boundingRect());
+ #endif
+     } else {
+@@ -598,6 +590,18 @@ void BlurEffect::slotWindowAdded(EffectWindow *w)
+         updateBlurRegion(w);
+     });
+ 
++    const auto refreshBackdrop = [this, w]() {
++        const bool hadBackdrop = m_windows.contains(w);
++        updateBlurRegion(w);
++        if (hadBackdrop != m_windows.contains(w)) {
++            w->addRepaintFull();
++        }
++    };
++    if ((w->isNormalWindow() || w->isDialog()) && !w->isDock() && !w->isAppletPopup()) {
++        connect(w->window(), &Window::activeChanged, this, refreshBackdrop);
++    }
++    connect(w->window(), &Window::fullScreenChanged, this, refreshBackdrop);
++
+     updateBlurRegion(w);
+     repaintDynamicCorners();
+ }
+@@ -725,7 +729,7 @@ BorderRadius BlurEffect::effectiveWindowCornerRadius(EffectWindow *w, const Bord
      } else if (w->isDock()) {
          topCornerRadius = m_settings.roundedCorners.dockRadius;
          bottomCornerRadius = m_settings.roundedCorners.dockRadius;
@@ -30,7 +95,7 @@ index 008a89c..922ec28 100644
          topCornerRadius = m_settings.roundedCorners.menuRadius;
          bottomCornerRadius = m_settings.roundedCorners.menuRadius;
      } else if (roundWindowCorners) {
-@@ -926,7 +926,7 @@ BlurRegion BlurEffect::blurRegion(EffectWindow *w, const BorderRadius *fallbackC
+@@ -926,7 +930,7 @@ BlurRegion BlurEffect::blurRegion(EffectWindow *w, const BorderRadius *fallbackC
  
  QRectF BlurEffect::dynamicCornerRect(EffectWindow *w) const
  {
@@ -39,7 +104,132 @@ index 008a89c..922ec28 100644
          const BlurRegion region = blurRegion(w);
          if (!region.isEmpty()) {
              return QRectF(region.boundingRect()).translated(w->pos());
-@@ -1483,11 +1483,13 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1040,28 +1044,36 @@ void BlurEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePain
+ #endif
+ #endif
+ 
++bool BlurEffect::allowsBackdrop(const EffectWindow *w) const
++{
++    if (w->isDesktop() || w->isFullScreen()) {
++        return false;
++    }
++    if (!BlurConfig::activeWindowBackdropOnly() || w->isDock() || w->isAppletPopup()) {
++        return true;
++    }
++    return !(w->isNormalWindow() || w->isDialog()) || w->window()->isActive();
++}
++
+ bool BlurEffect::shouldBlur(const EffectWindow *w, int mask, const WindowPaintData &data) const
+ {
+     if (effects->activeFullScreenEffect() && !w->data(WindowForceBlurRole).toBool()) {
+         return false;
+     }
+ 
+-    if (w->isDesktop()) {
++    if (data.opacity() <= 0.0) {
+         return false;
+     }
+ 
+     const auto windowClass = w->window()->resourceClass();
+     const auto resourceName = w->window()->resourceName();
+ 
+-    auto classes = m_windowClasses;
+-
+-    // Add some apps to the exclusion list
+-    if (!m_whitelist) {
+-      classes << QString("xwaylandvideobridge");
++    const auto matches = m_windowClasses.contains(windowClass) || m_windowClasses.contains(resourceName);
++    if (!m_whitelist && (windowClass == QStringLiteral("xwaylandvideobridge")
++                         || resourceName == QStringLiteral("xwaylandvideobridge"))) {
++        return false;
+     }
+ 
+-    const auto matches = classes.contains(windowClass) || classes.contains(resourceName);
+-
+     if ((m_whitelist && !matches) || (!m_whitelist && matches)) {
+         return false;
+     }
+@@ -1074,7 +1086,7 @@ bool BlurEffect::shouldBlur(const EffectWindow *w, int mask, const WindowPaintDa
+         }
+     }
+ 
+-    bool scaled = !qFuzzyCompare(data.xScale(), 1.0) && !qFuzzyCompare(data.yScale(), 1.0);
++    bool scaled = !qFuzzyCompare(data.xScale(), 1.0) || !qFuzzyCompare(data.yScale(), 1.0);
+     bool translated = data.xTranslation() || data.yTranslation();
+ 
+     if ((scaled || (translated || (mask & PAINT_WINDOW_TRANSFORMED))) && !w->data(WindowForceBlurRole).toBool()) {
+@@ -1136,7 +1148,6 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+     }
+ 
+     BlurEffectData &blurInfo = it->second;
+-    BlurRenderData &renderInfo = blurInfo.render[m_currentOutput];
+     if (!shouldBlur(w, mask, data)) {
+         return;
+     }
+@@ -1181,12 +1192,16 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+     const float upsampleOffset = w->isDock() ? m_dockUpsampleOffset : m_upsampleOffset;
+     const BlurPipelineSettings &combinedBlurSettings =
+         (contentShape.isEmpty() && !frameShape.isEmpty()) ? m_decorationBlurSettings : contentBlurSettings;
+-    const bool splitBlurSettings = !frameShape.isEmpty() &&
+-        !contentShape.isEmpty();
+-    const bool splitTintSettings = m_settings.general.excludeDecorations &&
+-        !frameShape.isEmpty() &&
+-        !contentShape.isEmpty();
+-    const bool splitRenderRegions = splitBlurSettings || splitTintSettings;
++    const bool hasBothRegions = !frameShape.isEmpty() && !contentShape.isEmpty();
++    const bool splitBlurSettings = hasBothRegions &&
++        (contentBlurSettings.iterationCount != m_decorationBlurSettings.iterationCount ||
++         contentBlurSettings.offset != m_decorationBlurSettings.offset);
++    const bool splitRenderRegions = hasBothRegions &&
++        (splitBlurSettings || m_settings.general.excludeDecorations ||
++         contentBlurSettings.noiseStrength != m_decorationBlurSettings.noiseStrength);
++    const size_t iterationCount = splitBlurSettings
++        ? std::max(contentBlurSettings.iterationCount, m_decorationBlurSettings.iterationCount)
++        : combinedBlurSettings.iterationCount;
+     const QRect backgroundRect = effectShape.boundingRect();
+ #ifdef GLASS_X11
+     const QRect scaledBackgroundRect = snapToPixelGrid(scaledRect(backgroundRect, viewport.scale()));
+@@ -1241,11 +1256,10 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+ #endif
+     };
+ 
+-    const auto effectiveEffectShape = buildEffectiveShape(effectShape);
+-    const auto effectiveContentShape = splitRenderRegions ? buildEffectiveShape(contentShape) : effectiveEffectShape;
+-    const auto effectiveFrameShape = splitRenderRegions ? buildEffectiveShape(frameShape) : decltype(effectiveEffectShape){};
++    const auto effectiveContentShape = buildEffectiveShape(splitRenderRegions ? contentShape : effectShape);
++    const auto effectiveFrameShape = splitRenderRegions ? buildEffectiveShape(frameShape) : decltype(effectiveContentShape){};
+ 
+-    if (effectiveEffectShape.isEmpty()) {
++    if (effectiveContentShape.isEmpty() && effectiveFrameShape.isEmpty()) {
+         return;
+     }
+ 
+@@ -1256,12 +1270,13 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+         textureFormat = renderTarget.texture()->internalFormat();
+     }
+ 
+-    if (renderInfo.framebuffers.size() != (m_maxIterationCount + 1) || renderInfo.textures[0]->size() != backgroundRect.size() || renderInfo.textures[0]->internalFormat() != textureFormat) {
++    BlurRenderData &renderInfo = blurInfo.render[m_currentOutput];
++    if (renderInfo.framebuffers.size() != (iterationCount + 1) || renderInfo.textures[0]->size() != backgroundRect.size() || renderInfo.textures[0]->internalFormat() != textureFormat) {
+         renderInfo.framebuffers.clear();
+         renderInfo.textures.clear();
+ 
+         glClearColor(0, 0, 0, 0);
+-        for (size_t i = 0; i <= m_maxIterationCount; ++i) {
++        for (size_t i = 0; i <= iterationCount; ++i) {
+             auto texture = GLTexture::allocate(textureFormat, (backgroundRect.size() / (1 << i)).expandedTo(QSize(1, 1)));
+             if (!texture) {
+                 qCWarning(KWIN_BLUR) << "Failed to allocate an offscreen texture";
+@@ -1400,7 +1415,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+         };
+ 
+         appendScreenGeometry(effectiveContentShape);
+-        if (splitBlurSettings) {
++        if (splitRenderRegions) {
+             appendScreenGeometry(effectiveFrameShape);
+         }
+ 
+@@ -1483,11 +1498,13 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
      const QVector2D halfpixel(0.5 / renderInfo.framebuffers[1]->colorAttachment()->width(),
                                0.5 / renderInfo.framebuffers[1]->colorAttachment()->height());
  
@@ -57,7 +247,7 @@ index 008a89c..922ec28 100644
      };
  #ifdef GLASS_X11
      const QRectF nativeBox = snapToPixelGridF(scaledRect(transformedRect, viewport.scale()))
-@@ -1499,7 +1501,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1499,7 +1516,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
                                  .translated(-scaledBackgroundRect.topLeft());
  #endif
      const BorderRadius nativeCornerRadius = cornerRadius.scaled(viewport.scale()).rounded();
@@ -66,7 +256,7 @@ index 008a89c..922ec28 100644
          (m_settings.refraction.excludeDocks && w->isDock()) ||
          (m_settings.refraction.excludeTooltips && w->isTooltip()) ||
          (m_settings.refraction.excludeOSD && (w->isNotification() || w->isOnScreenDisplay())) ||
-@@ -1513,7 +1515,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+@@ -1513,7 +1530,7 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
              !w->isMenu() &&
              !w->isDropdownMenu() &&
              !w->isPopupMenu() &&
@@ -75,11 +265,93 @@ index 008a89c..922ec28 100644
  
      m_roundedOnscreenPass.shader->setUniform(m_roundedOnscreenPass.mvpMatrixLocation, projectionMatrix);
      m_roundedOnscreenPass.shader->setUniform(m_roundedOnscreenPass.colorMatrixLocation, colorMatrix);
+@@ -1616,12 +1633,12 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+     const float contentTintStrength = tintStrengthForRegion(contentShape.isEmpty() && !frameShape.isEmpty());
+     const float frameTintStrength = tintStrengthForRegion(true);
+ 
+-    GLTexture *contentBlurredTexture = runBlurPass(splitBlurSettings ? contentBlurSettings : combinedBlurSettings);
+-    m_roundedOnscreenPass.shader->setUniform(m_roundedOnscreenPass.tintStrengthLocation, contentTintStrength);
+-    drawBlurredRegion(contentBlurredTexture,
+-                      6,
+-                      contentVertexCount,
+-                      splitBlurSettings ? contentBlurSettings.offset : combinedBlurSettings.offset);
++    GLTexture *contentBlurredTexture = nullptr;
++    if (contentVertexCount > 0 || !splitBlurSettings) {
++        contentBlurredTexture = runBlurPass(combinedBlurSettings);
++        m_roundedOnscreenPass.shader->setUniform(m_roundedOnscreenPass.tintStrengthLocation, contentTintStrength);
++        drawBlurredRegion(contentBlurredTexture, 6, contentVertexCount, combinedBlurSettings.offset);
++    }
+ 
+     if (splitRenderRegions && frameVertexCount > 0) {
+         GLTexture *frameBlurredTexture = splitBlurSettings ? runBlurPass(m_decorationBlurSettings) : contentBlurredTexture;
+@@ -1647,11 +1664,11 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+             glBlendFunc(GL_ONE, GL_ONE);
+         }
+ 
+-        drawNoiseRegion(splitBlurSettings ? contentBlurSettings.noiseStrength : combinedBlurSettings.noiseStrength,
++        drawNoiseRegion(combinedBlurSettings.noiseStrength,
+                         6,
+                         contentVertexCount);
+         if (splitRenderRegions) {
+-            drawNoiseRegion(splitBlurSettings ? m_decorationBlurSettings.noiseStrength : combinedBlurSettings.noiseStrength,
++            drawNoiseRegion(m_decorationBlurSettings.noiseStrength,
+                             6 + contentVertexCount,
+                             frameVertexCount);
+         }
+@@ -1662,6 +1679,20 @@ void BlurEffect::blur(const RenderTarget &renderTarget, const RenderViewport &vi
+     vbo->unbindArrays();
+ }
+ 
++QString BlurEffect::debug(const QString &parameter) const
++{
++    if (parameter != QStringLiteral("application-backdrops")) {
++        return {};
++    }
++
++    const auto count = std::count_if(m_windows.begin(), m_windows.end(), [](const auto &entry) {
++        const auto *window = entry.first;
++        return !window->isDock() && !window->isAppletPopup() &&
++            (window->isNormalWindow() || window->isDialog());
++    });
++    return QString::number(count);
++}
++
+ bool BlurEffect::isActive() const
+ {
+     return m_valid && !effects->isScreenLocked();
+diff --git a/src/blur.h b/src/blur.h
+index 829f361..5afb759 100644
+--- a/src/blur.h
++++ b/src/blur.h
+@@ -115,6 +115,7 @@ public:
+ 
+     bool provides(Feature feature) override;
+     bool isActive() const override;
++    QString debug(const QString &parameter) const override;
+ 
+     int requestedEffectChainPosition() const override
+     {
+@@ -152,6 +153,7 @@ private:
+     QRectF dynamicCornerRect(EffectWindow *w) const;
+     BlurRegion decorationBlurRegion(const EffectWindow *w) const;
+     bool decorationSupportsBlurBehind(const EffectWindow *w) const;
++    bool allowsBackdrop(const EffectWindow *w) const;
+     bool shouldBlur(const EffectWindow *w, int mask, const WindowPaintData &data) const;
+     void updateBlurRegion(EffectWindow *w);
+     void repaintDynamicCorners();
+@@ -249,7 +251,6 @@ private:
+     float m_upsampleOffset = 1.0f;
+     float m_dockBlurRadius = 1.0f;
+     float m_dockUpsampleOffset = 1.0f;
+-    size_t m_maxIterationCount = 1; // number of times the texture will be downsized to half size
+     BlurPipelineSettings m_contentBlurSettings{};
+     BlurPipelineSettings m_decorationBlurSettings{};
+     BlurPipelineSettings m_dockBlurSettings{};
 diff --git a/src/blur.kcfg b/src/blur.kcfg
-index 722ad71..03b38f8 100644
+index 722ad71..59b4ae4 100644
 --- a/src/blur.kcfg
 +++ b/src/blur.kcfg
-@@ -4,7 +4,10 @@
+@@ -4,7 +4,13 @@
      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
      <kcfgfile arg="true"/>
@@ -87,6 +359,9 @@ index 722ad71..03b38f8 100644
 +    <group name="Effect-glass-for-linux">
 +        <entry name="PlasmaAppletPopupRefraction" type="Bool">
 +            <default>false</default>
++        </entry>
++        <entry name="ActiveWindowBackdropOnly" type="Bool">
++            <default>true</default>
 +        </entry>
          <entry name="EdgeLighting" type="Bool">
              <default>false</default>
@@ -104,7 +379,7 @@ index 22a5179..2d75869 100644
      KF6::KCMUtils
      KF6::CoreAddons
 diff --git a/src/kcm/blur_config.cpp b/src/kcm/blur_config.cpp
-index b082e98..b63fb26 100644
+index b082e98..cf0b30b 100644
 --- a/src/kcm/blur_config.cpp
 +++ b/src/kcm/blur_config.cpp
 @@ -123,7 +123,7 @@ void BlurEffectConfig::save()
@@ -112,7 +387,7 @@ index b082e98..b63fb26 100644
          interface.reconfigureEffect(QStringLiteral("glass_x11"));
      } else {
 -        interface.reconfigureEffect(QStringLiteral("glass"));
-+        interface.reconfigureEffect(QStringLiteral("glass_for_linux"));
++        interface.reconfigureEffect(QStringLiteral("glass_for_linux_v2"));
      }
  }
  
@@ -155,3 +430,129 @@ index 2fca397..e5082c9 100644
      bool excludeWindows;
      bool excludeDocks;
      bool excludeMenus;
+diff --git a/src/shaders/glass.glsl b/src/shaders/glass.glsl
+index 6ef5bf3..13c3627 100644
+--- a/src/shaders/glass.glsl
++++ b/src/shaders/glass.glsl
+@@ -55,28 +55,14 @@ GlassFragment glassRefraction(vec2 position, vec2 halfBlurSize, vec4 cornerRadiu
+     float finalStrength = min(0.4 * concaveFactor * refractionStrength, 1.0);
+ 
+     vec2 refractOffsetG = -normal.xy * finalStrength;
+-    vec2 refractOffsetR = -normal.xy * finalStrength;
+-    vec2 refractOffsetB = -normal.xy * finalStrength;
+-
+-    // Different refraction offsets for each color channel
++    vec4 color = texture(texUnit, clamp(uv - refractOffsetG, 0.0, 1.0));
+     float fringingFactor = refractionRGBFringing * 0.3;
+     if (fringingFactor > 0.0) {
+-        // Red bends most
+-        refractOffsetR = -normal.xy * (finalStrength * (1.0 + fringingFactor));
+-        // Blue bends least
+-        refractOffsetB = -normal.xy * (finalStrength * (1.0 - fringingFactor));
++        vec2 refractOffsetR = -normal.xy * (finalStrength * (1.0 + fringingFactor));
++        vec2 refractOffsetB = -normal.xy * (finalStrength * (1.0 - fringingFactor));
++        color.r = texture(texUnit, clamp(uv - refractOffsetR, 0.0, 1.0)).r;
++        color.b = texture(texUnit, clamp(uv - refractOffsetB, 0.0, 1.0)).b;
+     }
+-
+-    vec2 coordR = clamp(uv - refractOffsetR, 0.0, 1.0);
+-    vec2 coordG = clamp(uv - refractOffsetG, 0.0, 1.0);
+-    vec2 coordB = clamp(uv - refractOffsetB, 0.0, 1.0);
+-
+-    vec4 color = vec4(
+-        texture(texUnit, coordR).r,
+-        texture(texUnit, coordG).g,
+-        texture(texUnit, coordB).b,
+-        texture(texUnit, coordG).a
+-    );
+     return GlassFragment(color, dist, concaveFactor);
+ }
+ 
+@@ -96,7 +82,20 @@ float adjustedTintStrength(float baseTintStrength, vec3 backgroundColor)
+     return mix(strength, localStrength, useLocal);
+ }
+ 
+-vec4 glass(vec4 sum, vec4 cornerRadius)
++vec4 sampleBlur()
++{
++    vec4 sum = texture(texUnit, uv + vec2(-halfpixel.x * 2.0, 0.0) * offset);
++    sum += texture(texUnit, uv + vec2(-halfpixel.x, halfpixel.y) * offset) * 2.0;
++    sum += texture(texUnit, uv + vec2(0.0, halfpixel.y * 2.0) * offset);
++    sum += texture(texUnit, uv + vec2(halfpixel.x, halfpixel.y) * offset) * 2.0;
++    sum += texture(texUnit, uv + vec2(halfpixel.x * 2.0, 0.0) * offset);
++    sum += texture(texUnit, uv + vec2(halfpixel.x, -halfpixel.y) * offset) * 2.0;
++    sum += texture(texUnit, uv + vec2(0.0, -halfpixel.y * 2.0) * offset);
++    sum += texture(texUnit, uv + vec2(-halfpixel.x, -halfpixel.y) * offset) * 2.0;
++    return sum / 12.0;
++}
++
++vec4 glass(vec4 cornerRadius)
+ {
+     vec2 halfBlurSize = blurSize * 0.5;
+     float minHalfSize = min(halfBlurSize.x, halfBlurSize.y);
+@@ -105,21 +104,27 @@ vec4 glass(vec4 sum, vec4 cornerRadius)
+     float dist = roundedRectangleDist(position, halfBlurSize, cornerRadius);
+ 
+     if (dist >= 0.0) {
+-        return sum;
++        return dist == 0.0 ? sampleBlur() : vec4(0);
+     }
+ 
+-    float minEsp = clamp(edgeSizePixels, 0.1, minHalfSize * 0.9);
++    float minEsp = clamp(edgeSizePixels, 0.1, max(0.1, minHalfSize * 0.9));
+     float edgeFactor = 1.0 - clamp(abs(dist) / minEsp, 0.0, 1.0);
+     float concaveFactor = 1.0 - sqrt(1.0 - pow(smoothstep(0.0, 1.0, edgeFactor), refractionNormalPow));
+ 
+     GlassFragment s;
+     if (refractionStrength > 0.0) {
+         vec4 r = clamp(cornerRadius * 2.0, min(64.0, minHalfSize), min(128.0, minHalfSize));
+-        s = physicallyBasedRefraction == 0
+-            ? glassRefraction(position, halfBlurSize, r, dist, concaveFactor)
+-            : snellsRefraction(position, halfBlurSize, r, minHalfSize, dist, concaveFactor);
++        bool bendsInBody = physicallyBasedRefraction != 0 && bodyRefraction == 1 &&
++            bodyRefractionStrength > 0.0 && -dist < min(bodyRefractionReach, minHalfSize);
++        if (concaveFactor == 0.0 && !bendsInBody) {
++            s = GlassFragment(texture(texUnit, clamp(uv, 0.0, 1.0)), dist, concaveFactor);
++        } else if (physicallyBasedRefraction == 0) {
++            s = glassRefraction(position, halfBlurSize, r, dist, concaveFactor);
++        } else {
++            s = snellsRefraction(position, halfBlurSize, r, minHalfSize, dist, concaveFactor);
++        }
+     } else {
+-        s = GlassFragment(sum, dist, concaveFactor);
++        s = GlassFragment(sampleBlur(), dist, concaveFactor);
+     }
+ 
+     vec3 rgb = s.concaveFactor < 1.0 ? glassGlow(position, s) : s.color.rgb;
+diff --git a/src/shaders/onscreen_rounded.glsl b/src/shaders/onscreen_rounded.glsl
+index f11076c..545d260 100644
+--- a/src/shaders/onscreen_rounded.glsl
++++ b/src/shaders/onscreen_rounded.glsl
+@@ -16,26 +16,7 @@ in vec2 vertex;
+ 
+ void main(void)
+ {
+-    vec2 halfBlurSize = blurSize * 0.5;
+-    float minHalfSize = min(halfBlurSize.x, halfBlurSize.y);
+-
+-    vec2 position = uv * blurSize - halfBlurSize.xy;
+-    float dist = roundedRectangleDist(position, halfBlurSize, cornerRadius);
+-
+-    vec4 sum = vec4(0);
+-    if (dist <= 0.0) {
+-        sum = texture(texUnit, uv + vec2(-halfpixel.x * 2.0, 0.0) * offset);
+-        sum += texture(texUnit, uv + vec2(-halfpixel.x, halfpixel.y) * offset) * 2.0;
+-        sum += texture(texUnit, uv + vec2(0.0, halfpixel.y * 2.0) * offset);
+-        sum += texture(texUnit, uv + vec2(halfpixel.x, halfpixel.y) * offset) * 2.0;
+-        sum += texture(texUnit, uv + vec2(halfpixel.x * 2.0, 0.0) * offset);
+-        sum += texture(texUnit, uv + vec2(halfpixel.x, -halfpixel.y) * offset) * 2.0;
+-        sum += texture(texUnit, uv + vec2(0.0, -halfpixel.y * 2.0) * offset);
+-        sum += texture(texUnit, uv + vec2(-halfpixel.x, -halfpixel.y) * offset) * 2.0;
+-        sum /= 12.0;
+-    }
+-
+-    sum = glass(sum, cornerRadius);
++    vec4 sum = glass(cornerRadius);
+ 
+     float f = sdfRoundedBox(vertex, box.xy, box.zw, cornerRadius);
+     float df = fwidth(f);

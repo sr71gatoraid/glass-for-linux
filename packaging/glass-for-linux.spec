@@ -1,6 +1,6 @@
 Name:           glass-for-linux
 Version:        0.2.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Live glass refraction for KDE Plasma panels and applet popups
 License:        GPL-2.0-or-later AND LGPL-2.0-or-later
 Source0:        kwin-glass.tar.gz
@@ -38,7 +38,7 @@ python3 project/tool/render-themes.py project %{buildroot}%{_datadir}/plasma/des
 %license LICENSE project/COPYING project/packaging/LICENSE-Breeze
 %doc project/README.md project/NOTICE.md
 %{_bindir}/glass-for-linux
-%{_libdir}/qt6/plugins/kwin/effects/plugins/glass_for_linux.so
+%{_libdir}/qt6/plugins/kwin/effects/plugins/glass_for_linux_v2.so
 %{_libdir}/qt6/plugins/kwin/effects/configs/glass_for_linux_config.so
 %dir %{_datadir}/glass-for-linux
 %{_datadir}/glass-for-linux/default.json

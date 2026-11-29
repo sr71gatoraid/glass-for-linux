@@ -16,7 +16,7 @@ The shared profile in `profiles/default.json` defines the panel and popup tint a
 Install the matching binary RPM, then run the profile tool as your normal desktop user.
 
 ```sh
-sudo dnf install ./dist/glass-for-linux-0.2.0-1.fc45.x86_64.rpm
+sudo dnf install ./dist/glass-for-linux-0.2.0-2.fc45.x86_64.rpm
 glass-for-linux apply --popups
 glass-for-linux status
 ```
@@ -35,6 +35,10 @@ glass-for-linux windows apply
 The companion adds a KWin title-bar decoration and a native Qt 6 Widgets style. Floating title bars declare a refraction region and share a tint with the top of the client area. One continuous window backdrop spans the menu bar, toolbars, and body. Buttons, inputs, scrollbars, and window controls retain the original Breeze drawing and layout. Docked Qt toolbars get a soft sheen. Dolphin also styles its standalone path and search bars, Places sidebar, and folder viewports, including split views. Konsole retains its profile colors in the terminal area. Reopen applications that cache their style. GTK, Electron, and sandboxed apps use their own widget styles.
 
 Use `glass-for-linux windows restore` to restore only the window settings.
+
+By default KWin filters the focused application window's backdrop and retains the theme's tint on background windows. The panel and Plasma applet popups can still refract independently. Window frames and contents share the filter when their strengths match, and full-screen windows skip the backdrop. Refraction still adds GPU work relative to a stock opaque window. To enable independent live backdrops on background windows, set `ActiveWindowBackdropOnly=false` in `[Effect-glass-for-linux]` in `kwinrc` and reapply the preset.
+
+After upgrading from the first 0.2.0 RPM, reapply the preset to switch the running compositor to the updated plugin. The existing restore point still applies.
 
 ## Restore or uninstall
 
