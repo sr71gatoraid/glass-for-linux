@@ -9,6 +9,7 @@ Patch0:         kwin-glass.patch
 ExclusiveArch:  x86_64
 BuildRequires:  cmake gcc-c++ extra-cmake-modules gettext ninja-build
 BuildRequires:  qt6-qtbase-devel kwin-devel = 6.8.3
+BuildRequires:  libepoxy-devel libdrm-devel vulkan-loader-devel
 BuildRequires:  kf6-ki18n-devel kf6-kguiaddons-devel kf6-kcmutils-devel
 BuildRequires:  kdecoration-devel libplasma-devel python3
 Requires:       kwin = 6.8.3
