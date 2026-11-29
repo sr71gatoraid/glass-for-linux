@@ -1,25 +1,13 @@
 {
   "kwinrc": {
-    "org.kde.kdecoration2": {"library": "org.kde.glass"},
+    "org.kde.kdecoration2": {"library": "org.kde.breeze.glass"},
     "Effect-glass-for-linux": {
       "RefractionExcludeWindows": "false",
-      "BlurStrength": "6",
-      "DecorationBlurStrength": "3",
-      "TopCornerRadius": "8",
-      "BottomCornerRadius": "8"
+      "BlurStrength": "4",
+      "DecorationBlurStrength": "4",
+      "TopCornerRadius": "5",
+      "BottomCornerRadius": "5"
     }
   },
-  "kdeglobals": {"KDE": {"widgetStyle": "Glass"}},
-  "glassrc": {
-    "Common": {"CornerRadius": "8", "ShadowSize": "ShadowMedium"},
-    "Style": {
-      "MenuOpacity": "97",
-      "MenuBarOpacity": "87",
-      "ToolBarOpacity": "87",
-      "TabBarOpacity": "89",
-      "DolphinSidebarOpacity": "83",
-      "ScrollBarAddLineButtons": "0",
-      "ScrollBarSubLineButtons": "0"
-    }
-  }
+  "kdeglobals": {"KDE": {"widgetStyle": "BreezeGlass"}}
 }

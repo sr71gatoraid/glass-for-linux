@@ -19,12 +19,12 @@ case "${1:-panel}" in
         ;;
     windows)
         spec=glass-for-linux-windows
-        revision=7f3ec7c5f2759cece144e6513047bfd5cafe4080
-        upstream=https://github.com/4v3ngR/Glass.git
-        archive=glass-window-style
+        revision=fae34ee82f190146a6320afd3eab6da9e50230dd
+        upstream=https://github.com/KDE/breeze.git
+        archive=breeze-glass
         assets=glass-for-linux-window-assets
         patch="$project/patches/window-style.patch"
-        files=(profiles/windows.json)
+        files=(profiles/windows.json packaging/breeze-glass.themerc)
         ;;
     *)
         printf 'Usage: %s [panel|windows]\n' "$0" >&2

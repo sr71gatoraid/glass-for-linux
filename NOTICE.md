@@ -4,4 +4,4 @@ The compositor effect is derived from [KWin Glass](https://github.com/4v3ngR/kwi
 
 The frame SVGs derive from the Breeze Plasma style maintained by the KDE Visual Design Group in [KDE libplasma](https://github.com/KDE/libplasma/tree/v6.8.3). The package includes the Breeze license. Glass for Linux is an independent Linux desktop project.
 
-The optional Qt Widgets style and KWin decoration derive from [Glass](https://github.com/4v3ngR/Glass) at commit `7f3ec7c5f2759cece144e6513047bfd5cafe4080`. Its source RPM includes the original license and the title-bar, backdrop, and scrollbar changes.
+The optional Qt Widgets style and KWin decoration derive from [KDE Breeze](https://github.com/KDE/breeze) at commit `fae34ee82f190146a6320afd3eab6da9e50230dd` (Breeze 6.8.3). Its source RPM includes upstream notices and the title-bar and backdrop changes.

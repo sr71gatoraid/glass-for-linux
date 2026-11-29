@@ -1,53 +1,54 @@
 Name:           glass-for-linux-windows
 Version:        0.2.0
-Release:        1%{?dist}
-Summary:        Glass window decorations and Qt 6 controls for KDE Plasma
-License:        GPL-2.0-or-later
-Source0:        glass-window-style.tar.gz
+Release:        3%{?dist}
+Summary:        Breeze controls with glass backgrounds for KDE Plasma
+License:        GPL-2.0-only AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND MIT
+Source0:        breeze-glass.tar.gz
 Source1:        glass-for-linux-window-assets.tar.gz
 Patch0:         window-style.patch
 ExclusiveArch:  x86_64
 BuildRequires:  cmake gcc-c++ extra-cmake-modules gettext ninja-build
-BuildRequires:  qt6-qtbase-devel qt6-qtdeclarative-devel
+BuildRequires:  qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel
 BuildRequires:  kdecoration-devel = 6.8.3
-BuildRequires:  kf6-kcolorscheme-devel kf6-kconfig-devel kf6-kcoreaddons-devel
+BuildRequires:  kf6-kcolorscheme-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcoreaddons-devel
 BuildRequires:  kf6-frameworkintegration-devel kf6-kguiaddons-devel kf6-ki18n-devel
-BuildRequires:  kf6-kiconthemes-devel kf6-kirigami-devel kf6-kcmutils-devel kf6-kwindowsystem-devel
+BuildRequires:  kf6-kiconthemes-devel kf6-kcmutils-devel kf6-kwindowsystem-devel
 Requires:       glass-for-linux = 0.2.0
 Requires:       kwin = 6.8.3
+Requires:       plasma-breeze = 6.8.3
+Requires:       plasma-breeze-qt6 = 6.8.3
 
 %description
-A coordinated Qt Widgets style and KWin window decoration that add
-translucent backgrounds and bars, rounded controls, and visible scrollbars.
+Breeze window and Qt Widgets styles with coordinated translucent backgrounds.
+Buttons, scrollbars and other interactive controls use Breeze's original code.
 
 %prep
-%setup -q -n glass-window-style -a 1
+%setup -q -n breeze-glass -a 1
 %patch -P 0 -p1
 
 %build
-%cmake -G Ninja -DBUILD_QT5=OFF -DBUILD_QT6=ON -DWITH_DECORATIONS=ON
-%cmake_build
+%cmake -G Ninja -DBUILD_QT5=OFF -DBUILD_QT6=ON -DBUILD_CURSOR=OFF -DWITH_WALLPAPERS=OFF -DBUILD_TESTING=OFF -DWITH_DECORATIONS=ON
+%cmake_build --target breeze6 breezedecoration
 
 %install
-%cmake_install
+install -Dm755 %{_vpath_builddir}/bin/breezeglass6.so %{buildroot}%{_libdir}/qt6/plugins/styles/breezeglass6.so
+install -Dm755 %{_vpath_builddir}/bin/org.kde.breeze.glass.so %{buildroot}%{_libdir}/qt6/plugins/org.kde.kdecoration3/org.kde.breeze.glass.so
+install -Dm644 project/packaging/breeze-glass.themerc %{buildroot}%{_datadir}/kstyle/themes/breeze-glass.themerc
 install -Dm644 project/profiles/windows.json %{buildroot}%{_datadir}/glass-for-linux/windows.json
 
 %files
-%license COPYING
-%{_bindir}/glass-settings6
-%{_libdir}/qt6/plugins/styles/glass6.so
-%{_libdir}/qt6/plugins/kstyle_config/glassstyleconfig.so
-%{_libdir}/qt6/plugins/org.kde.kdecoration3/org.kde.glass.so
-%{_libdir}/qt6/plugins/org.kde.kdecoration3.kcm/kcm_glassdecoration.so
-%{_datadir}/applications/glassstyleconfig.desktop
-%{_datadir}/applications/kcm_glassdecoration.desktop
-%{_datadir}/color-schemes/Glass*.colors
-%{_datadir}/icons/hicolor/scalable/apps/glass-settings.svgz
-%{_datadir}/kstyle/themes/glass.themerc
-%{_datadir}/kservices6/glassdecorationconfig.desktop
+%license LICENSES/GPL-2.0-only.txt LICENSES/GPL-2.0-or-later.txt LICENSES/GPL-3.0-only.txt LICENSES/LicenseRef-KDE-Accepted-GPL.txt LICENSES/MIT.txt
+%{_libdir}/qt6/plugins/styles/breezeglass6.so
+%{_libdir}/qt6/plugins/org.kde.kdecoration3/org.kde.breeze.glass.so
+%{_datadir}/kstyle/themes/breeze-glass.themerc
 %{_datadir}/glass-for-linux/windows.json
-%exclude %{_libdir}/cmake/Glass/
 
 %changelog
+* Sat Nov 28 2026 Glass for Linux contributors - 0.2.0-3
+- Match the blur strength on both sides of the title-bar join.
+
+* Sat Nov 28 2026 Glass for Linux contributors - 0.2.0-2
+- Restore native Breeze controls and align the title bar, toolbars, and window background.
+
 * Sat Nov 28 2026 Glass for Linux contributors - 0.2.0-1
 - Package the Qt 6 style and refraction-aware KWin title bars.
