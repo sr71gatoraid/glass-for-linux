@@ -15,7 +15,7 @@ case "${1:-panel}" in
         archive=kwin-glass
         assets=glass-for-linux-assets
         patch="$project/patches/kwin-glass.patch"
-        files=(COPYING README.md NOTICE.md packaging/LICENSE-Breeze profiles/default.json theme tool/render-themes.py tool/glass-for-linux)
+        files=(COPYING README.md NOTICE.md packaging/LICENSE-Breeze profiles/default.json theme tool/render-themes.py tool/piss-caca-glass-bl-edition)
         ;;
     windows)
         spec=glass-for-linux-windows

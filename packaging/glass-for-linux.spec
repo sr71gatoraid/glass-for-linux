@@ -1,11 +1,12 @@
 Name:           glass-for-linux
 Version:        0.2.0
-Release:        3%{?dist}
-Summary:        Live glass refraction for KDE Plasma panels and applet popups
+Release:        4%{?dist}
+Summary:        Piss Caca glass bl edition - Live glass refraction for KDE Plasma panels and applet popups
 License:        GPL-2.0-or-later AND LGPL-2.0-or-later
 Source0:        kwin-glass.tar.gz
 Source1:        glass-for-linux-assets.tar.gz
 Patch0:         kwin-glass.patch
+URL:            https://github.com/sr71gatoraid/piss-caca-glass-bl-edition
 ExclusiveArch:  x86_64
 BuildRequires:  cmake gcc-c++ extra-cmake-modules gettext ninja-build
 BuildRequires:  qt6-qtbase-devel kwin-devel = 6.8.3
@@ -30,7 +31,8 @@ optional applet-popup profile and per-user restoration of previous settings.
 %install
 %cmake_install
 mv %{buildroot}%{_datadir}/locale/fr/LC_MESSAGES/kwin_effects_glass.mo %{buildroot}%{_datadir}/locale/fr/LC_MESSAGES/glass_for_linux.mo
-install -Dm755 project/tool/glass-for-linux %{buildroot}%{_bindir}/glass-for-linux
+install -Dm755 project/tool/piss-caca-glass-bl-edition %{buildroot}%{_bindir}/piss-caca-glass-bl-edition
+ln -s piss-caca-glass-bl-edition %{buildroot}%{_bindir}/glass-for-linux
 install -Dm644 project/profiles/default.json %{buildroot}%{_datadir}/glass-for-linux/default.json
 python3 project/tool/render-themes.py project %{buildroot}%{_datadir}/plasma/desktoptheme
 %find_lang glass_for_linux
@@ -39,6 +41,7 @@ python3 project/tool/render-themes.py project %{buildroot}%{_datadir}/plasma/des
 %license LICENSE project/COPYING project/packaging/LICENSE-Breeze
 %doc project/README.md project/NOTICE.md
 %{_bindir}/glass-for-linux
+%{_bindir}/piss-caca-glass-bl-edition
 %{_libdir}/qt6/plugins/kwin/effects/plugins/glass_for_linux_v2.so
 %{_libdir}/qt6/plugins/kwin/effects/configs/glass_for_linux_config.so
 %dir %{_datadir}/glass-for-linux
@@ -47,6 +50,9 @@ python3 project/tool/render-themes.py project %{buildroot}%{_datadir}/plasma/des
 %{_datadir}/plasma/desktoptheme/glass-for-linux-popups/
 
 %changelog
+* Sun Nov 29 2026 Piss Caca glass bl edition contributors - 0.2.0-4
+- Rename the project and provide the new command with a compatibility alias.
+
 * Sun Nov 29 2026 Glass for Linux contributors - 0.2.0-3
 - Add desktop widget surfaces and manage optional GTK styling.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Manage the per-user Plasma glass preset and its previous settings."""
+"""Manage Piss Caca glass bl edition and its per-user restore settings."""
 import argparse
 import fcntl
 import json
@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 
+PROJECT_NAME = 'Piss Caca glass bl edition'
 EFFECT = 'glass_for_linux_v2'
 LEGACY_EFFECT = 'glass_for_linux'
 GROUP = 'Effect-glass-for-linux'
@@ -223,7 +224,7 @@ def configure_windows(action, path):
     if not profile.is_file():
         raise RuntimeError('Install the glass-for-linux-windows companion package')
     if EFFECT not in effects('activeEffects'):
-        raise RuntimeError('Apply the Glass for Linux panel profile first')
+        raise RuntimeError(f'Apply the {PROJECT_NAME} panel profile first')
     settings = json.loads(profile.read_text())
     prior = {file: {group: {key: read(group, key, file) for key in entries}
                     for group, entries in groups.items()}
@@ -253,18 +254,23 @@ def configure_gtk(action):
     for version in (3, 4):
         css = config/f'gtk-{version}.0'/'gtk.css'
         asset = PROFILE.parent/'gtk'/f'gtk-{version}.css'
-        marker = f'/* Glass for Linux */\n@import url("{asset.as_uri()}");\n'.encode()
+        css_import = f'@import url("{asset.as_uri()}");\n'
+        marker = f'/* {PROJECT_NAME} */\n{css_import}'.encode()
+        legacy_marker = f'/* Glass for Linux */\n{css_import}'.encode()
         content = css.read_bytes() if css.exists() else b''
         if action == 'status':
-            print(f'GTK {version} styling:', 'enabled' if marker in content else 'disabled')
+            print(f'GTK {version} styling:', 'enabled' if marker in content or legacy_marker in content else 'disabled')
+        elif action == 'apply' and legacy_marker in content:
+            replacement = content.replace(legacy_marker, b'' if marker in content else marker, 1)
+            changes.append((css, replacement))
         elif action == 'apply' and marker not in content:
             if not asset.is_file():
                 raise RuntimeError('Install the glass-for-linux-windows companion package')
             # GTK requires imports before the stylesheet's rules. Preserve any byte-order mark.
             start = 3 if content.startswith(b'\xef\xbb\xbf') else 0
             changes.append((css, content[:start] + marker + content[start:]))
-        elif action == 'restore' and marker in content:
-            changes.append((css, content.replace(marker, b'', 1)))
+        elif action == 'restore' and (marker in content or legacy_marker in content):
+            changes.append((css, content.replace(marker, b'', 1).replace(legacy_marker, b'', 1)))
 
     for css, content in changes:
         css.parent.mkdir(parents=True, exist_ok=True)
@@ -319,5 +325,5 @@ if __name__ == '__main__':
     try:
         main()
     except (subprocess.SubprocessError, RuntimeError, OSError, ValueError) as error:
-        print(f'Glass for Linux: {error}', file=sys.stderr)
+        print(f'{PROJECT_NAME}: {error}', file=sys.stderr)
         sys.exit(1)

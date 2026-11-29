@@ -1,4 +1,4 @@
-# Glass for Linux
+# Piss Caca glass bl edition
 
 Live backdrop refraction for the Plasma panel, with optional glass surfaces for Plasma popups, desktop widgets, and native apps. The compositor effect follows the shape each surface declares.
 
@@ -13,30 +13,30 @@ The shared profile in `profiles/default.json` defines the panel and popup tint a
 
 ## Install and try it
 
-Install the matching binary RPM, then run the profile tool as your normal desktop user.
+Install the matching binary RPM, then run the profile tool as your normal desktop user. The RPM names and the original `glass-for-linux` command are retained for existing installations.
 
 ```sh
-sudo dnf install ./dist/glass-for-linux-0.2.0-3.fc45.x86_64.rpm
-glass-for-linux apply --popups
-glass-for-linux status
+sudo dnf install ./dist/glass-for-linux-0.2.0-4.fc45.x86_64.rpm
+piss-caca-glass-bl-edition apply --popups
+piss-caca-glass-bl-edition status
 ```
 
-Open the application launcher and a tray popup with a detailed window or wallpaper behind them. Move a window just behind the taskbar to see the refraction in motion. Run `glass-for-linux apply` for the panel-only preset. Plasma may disappear briefly while the shell reloads.
+Open the application launcher and a tray popup with a detailed window or wallpaper behind them. Move a window just behind the taskbar to see the refraction in motion. Run `piss-caca-glass-bl-edition apply` for the panel-only preset. Plasma may disappear briefly while the shell reloads.
 
 ## Optional Qt window styling
 
 Install the window companion RPM alongside the base package, then apply it as your desktop user.
 
 ```sh
-sudo dnf install ./dist/glass-for-linux-windows-0.2.0-5.fc45.x86_64.rpm
-glass-for-linux windows apply
+sudo dnf install ./dist/glass-for-linux-windows-0.2.0-6.fc45.x86_64.rpm
+piss-caca-glass-bl-edition windows apply
 ```
 
 The companion applies a continuous glass surface to floating Qt 6 main windows and dialogs. Native dropdowns, context menus, and submenus declare their own rounded backdrop. Toolbars, dock and status bars, tab frames, and standard list, tree, and table panes use the window's shared backdrop. Dolphin also styles its standalone path and search bars, Places sidebar, and folder viewports, including split views. The existing Breeze controls retain their drawing and layout. Reopen applications that cache their style.
 
 Editors, terminal text, media canvases, and app-defined content palettes keep their own backgrounds so text and media retain their contrast. Qt Quick applications can pick up the style on controls that use the KDE desktop style bridge. Qt Quick scenes, Qt 5, Electron, and sandboxed applications can draw their own interiors. A window with a KWin-drawn title bar can use the glass decoration regardless of its toolkit.
 
-Use `glass-for-linux windows restore` to restore only the window settings.
+Use `piss-caca-glass-bl-edition windows restore` to restore only the window settings.
 
 By default KWin filters the focused application window's backdrop and retains the theme's tint on background windows. The panel and Plasma applet popups can still refract independently. Window frames and contents share the filter when their strengths match, and full-screen windows skip the backdrop. Refraction still adds GPU work relative to a stock opaque window. To enable independent live backdrops on background windows, set `ActiveWindowBackdropOnly=false` in `[Effect-glass-for-linux]` in `kwinrc` and reapply the preset.
 
@@ -44,12 +44,12 @@ After upgrading from the first 0.2.0 RPM, reapply the preset to switch the runni
 
 ## GTK 3 and GTK 4
 
-With the companion RPM installed, run `glass-for-linux gtk apply` and reopen GTK apps. The overlay adds a palette-aware sheen to standard title bars, toolbars, sidebars, window bodies, and menus. It uses GTK's own rendering. Live compositor refraction depends on a client declaring a backdrop region. `glass-for-linux gtk restore` removes the overlay import from your GTK stylesheets.
+With the companion RPM installed, run `piss-caca-glass-bl-edition gtk apply` and reopen GTK apps. The overlay adds a palette-aware sheen to standard title bars, toolbars, sidebars, window bodies, and menus. It uses GTK's own rendering. Live compositor refraction depends on a client declaring a backdrop region. `piss-caca-glass-bl-edition gtk restore` removes the overlay import from your GTK stylesheets.
 
 ## Restore or uninstall
 
 ```sh
-glass-for-linux restore
+piss-caca-glass-bl-edition restore
 sudo dnf remove glass-for-linux glass-for-linux-windows
 ```
 

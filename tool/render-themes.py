@@ -34,7 +34,7 @@ def frame(source, target, tint, popup=False):
 
 def main(source, destination):
     profile = json.loads((source/'profiles/default.json').read_text())
-    for suffix, name in [('', 'Glass for Linux'), ('-popups', 'Glass for Linux with Popups')]:
+    for suffix, name in [('', 'Piss Caca glass bl edition'), ('-popups', 'Piss Caca glass bl edition with Popups')]:
         theme = destination/f'glass-for-linux{suffix}'
         theme.mkdir(parents=True, exist_ok=True)
         metadata = {'KPlugin': {'Id': theme.name, 'Name': name, 'Version': '0.2.0',
