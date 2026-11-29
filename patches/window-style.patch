@@ -336,7 +336,7 @@ index 9ce055a..2bc0c77 100644
      //* button frame
      void renderButtonFrame(QPainter *painter,
 diff --git a/kstyle/breezestyle.cpp b/kstyle/breezestyle.cpp
-index f0d4dfe..4a83d09 100644
+index f0d4dfe..7427602 100644
 --- a/kstyle/breezestyle.cpp
 +++ b/kstyle/breezestyle.cpp
 @@ -6,6 +6,9 @@
@@ -358,7 +358,19 @@ index f0d4dfe..4a83d09 100644
  #include <QMenu>
  #include <QMenuBar>
  #include <QMetaEnum>
-@@ -316,12 +321,105 @@ Style::~Style()
+@@ -253,8 +258,9 @@ ToolButtonMenuArrowStyle toolButtonMenuArrowStyle(const QStyleOption *option)
+ namespace Breeze
+ {
+ //______________________________________________________________
+-Style::Style()
+-    : _helper(std::make_shared<Helper>(StyleConfigData::self()->sharedConfig()))
++Style::Style(bool glassBodies)
++    : _glassBodies(glassBodies)
++    , _helper(std::make_shared<Helper>(StyleConfigData::self()->sharedConfig()))
+     , _shadowHelper(std::make_unique<ShadowHelper>(_helper))
+     , _animations(std::make_unique<Animations>())
+     , _mnemonics(std::make_unique<Mnemonics>())
+@@ -316,12 +322,105 @@ Style::~Style()
  }
  
  //______________________________________________________________
@@ -373,11 +385,11 @@ index f0d4dfe..4a83d09 100644
 +
 +QBrush glassMenuFill(const QRect &rect, const QPalette &palette, QColor base)
 +{
-+    QColor highlight = KColorUtils::mix(base, palette.color(QPalette::WindowText), 0.075);
++    QColor highlight = KColorUtils::mix(base, palette.color(QPalette::WindowText), 0.10);
 +    QColor tint = KColorUtils::mix(base, palette.color(QPalette::Highlight), 0.055);
-+    highlight.setAlpha(219);
-+    base.setAlpha(229);
-+    tint.setAlpha(237);
++    highlight.setAlpha(166);
++    base.setAlpha(185);
++    tint.setAlpha(207);
 +    QLinearGradient gradient(rect.topLeft(), QPoint(rect.left(), rect.bottom() + 1));
 +    gradient.setColorAt(0, highlight);
 +    gradient.setColorAt(0.21, base);
@@ -449,7 +461,7 @@ index f0d4dfe..4a83d09 100644
          return;
      }
  
-+    if (widget->isWindow() && (qobject_cast<QMainWindow *>(widget) || qobject_cast<QDialog *>(widget))
++    if (_glassBodies && widget->isWindow() && (qobject_cast<QMainWindow *>(widget) || qobject_cast<QDialog *>(widget))
 +        && widget->windowType() != Qt::Popup && !widget->testAttribute(Qt::WA_DontShowOnScreen)
 +        && !widget->testAttribute(Qt::WA_TranslucentBackground) && widget->styleSheet().isEmpty()) {
 +        widget->setProperty("_breeze_glass_surface", QVariantList{
@@ -464,7 +476,7 @@ index f0d4dfe..4a83d09 100644
      // register widget to animations
      _animations->registerWidget(widget);
      _windowManager->registerWidget(widget);
-@@ -347,7 +445,10 @@ void Style::polish(QWidget *widget)
+@@ -347,7 +446,10 @@ void Style::polish(QWidget *widget)
      }
  
      // scrollarea polishing is somewhat complex. It is moved to a dedicated method
@@ -476,7 +488,7 @@ index f0d4dfe..4a83d09 100644
  
      if (auto itemView = qobject_cast<QAbstractItemView *>(widget)) {
          // enable mouse over effects in the viewport of the itemview
-@@ -415,10 +516,12 @@ void Style::polish(QWidget *widget)
+@@ -415,10 +517,12 @@ void Style::polish(QWidget *widget)
          widget->parentWidget()->setAutoFillBackground(false);
  
      } else if (qobject_cast<QMenu *>(widget)) {
@@ -493,7 +505,7 @@ index f0d4dfe..4a83d09 100644
          }
  
      } else if (qobject_cast<QCommandLinkButton *>(widget)) {
-@@ -434,7 +537,11 @@ void Style::polish(QWidget *widget)
+@@ -434,7 +538,11 @@ void Style::polish(QWidget *widget)
  
      } else if (widget->inherits("QComboBoxPrivateContainer")) {
          addEventFilter(widget);
@@ -505,7 +517,7 @@ index f0d4dfe..4a83d09 100644
  
      } else if (widget->inherits("QTipLabel")) {
          setTranslucentBackground(widget);
-@@ -515,6 +622,39 @@ void Style::unpolish(QApplication *application)
+@@ -515,6 +623,39 @@ void Style::unpolish(QApplication *application)
  }
  
  //______________________________________________________________
@@ -545,7 +557,7 @@ index f0d4dfe..4a83d09 100644
  void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
  {
      // check argument
-@@ -588,6 +728,25 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
+@@ -588,6 +729,25 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
  //_______________________________________________________________
  void Style::unpolish(QWidget *widget)
  {
@@ -571,7 +583,7 @@ index f0d4dfe..4a83d09 100644
      // register widget to animations
      _animations->unregisterWidget(widget);
      _frameShadowFactory->unregisterWidget(widget);
-@@ -1464,6 +1623,9 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
+@@ -1464,6 +1624,9 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
              fcn = &Style::drawMenuItemControl;
              break;
          case CE_ToolBar:
@@ -581,7 +593,7 @@ index f0d4dfe..4a83d09 100644
              fcn = &Style::emptyControl;
              break;
          case CE_ProgressBar:
-@@ -1683,6 +1845,43 @@ bool Style::event(QEvent *e)
+@@ -1683,6 +1846,43 @@ bool Style::event(QEvent *e)
  //_____________________________________________________________________
  bool Style::eventFilter(QObject *object, QEvent *event)
  {
@@ -625,7 +637,7 @@ index f0d4dfe..4a83d09 100644
      if (auto dockWidget = qobject_cast<QDockWidget *>(object)) {
          return eventFilterDockWidget(dockWidget, event);
      } else if (auto subWindow = qobject_cast<QMdiSubWindow *>(object)) {
-@@ -1773,6 +1972,10 @@ bool Style::eventFilterPageViewHeader(QWidget *widget, QEvent *event)
+@@ -1773,6 +1973,10 @@ bool Style::eventFilterPageViewHeader(QWidget *widget, QEvent *event)
  bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
  {
      switch (event->type()) {
@@ -636,7 +648,7 @@ index f0d4dfe..4a83d09 100644
      case QEvent::Paint: {
          // get scrollarea viewport
          auto scrollArea(qobject_cast<QAbstractScrollArea *>(widget));
-@@ -1915,8 +2118,11 @@ bool Style::eventFilterComboBoxContainer(QWidget *widget, QEvent *event)
+@@ -1915,8 +2119,11 @@ bool Style::eventFilterComboBoxContainer(QWidget *widget, QEvent *event)
          const bool hasAlpha(_helper->hasAlphaChannel(widget));
          if (hasAlpha) {
              painter.setCompositionMode(QPainter::CompositionMode_Source);
@@ -649,19 +661,19 @@ index f0d4dfe..4a83d09 100644
      }
  
      return false;
-@@ -4243,7 +4449,10 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
+@@ -4243,7 +4450,10 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
  
      // define colors
      const auto &palette(option->palette);
 -    const auto background(_helper->frameBackgroundColor(palette));
 +    auto background = _helper->frameBackgroundColor(palette);
-+    if ((widget && usesGlassBody(widget->window())) || isQtQuickControl) {
++    if ((widget && usesGlassBody(widget->window())) || (_glassBodies && isQtQuickControl)) {
 +        background = KColorUtils::mix(background, palette.color(QPalette::Highlight), 0.045);
 +    }
      const auto outline(_helper->frameOutlineColor(palette));
  
      Corners corners = AllCorners;
-@@ -4710,16 +4919,15 @@ bool Style::drawPanelMenuPrimitive(const QStyleOption *option, QPainter *painter
+@@ -4710,16 +4920,15 @@ bool Style::drawPanelMenuPrimitive(const QStyleOption *option, QPainter *painter
  
      painter->save();
  
@@ -685,7 +697,7 @@ index f0d4dfe..4a83d09 100644
      painter->restore();
  
      return true;
-@@ -7519,6 +7727,9 @@ bool Style::drawDockWidgetTitleControl(const QStyleOption *option, QPainter *pai
+@@ -7519,6 +7728,9 @@ bool Style::drawDockWidgetTitleControl(const QStyleOption *option, QPainter *pai
  
      // cast to v2 to check vertical bar
      const bool verticalTitleBar(dockWidgetOption->verticalTitleBar);
@@ -696,9 +708,18 @@ index f0d4dfe..4a83d09 100644
      const auto buttonRect(subElementRect(dockWidgetOption->floatable ? SE_DockWidgetFloatButton : SE_DockWidgetCloseButton, option, widget));
  
 diff --git a/kstyle/breezestyle.h b/kstyle/breezestyle.h
-index 4429f45..9168df3 100644
+index 4429f45..647d8b2 100644
 --- a/kstyle/breezestyle.h
 +++ b/kstyle/breezestyle.h
+@@ -69,7 +69,7 @@ class Style : public ParentStyleClass
+ 
+ public:
+     //* constructor
+-    explicit Style();
++    explicit Style(bool glassBodies = true);
+ 
+     //* destructor
+     ~Style() override;
 @@ -91,6 +91,7 @@ public:
      void unpolish(QApplication *) override;
  
@@ -707,11 +728,19 @@ index 4429f45..9168df3 100644
      void polishScrollArea(QAbstractScrollArea *);
  
      //* pixel metrics
+@@ -490,6 +491,7 @@ private:
+     //* focus frame
+     QPointer<QFocusFrame> _focusFrame;
+ 
++    const bool _glassBodies;
+     std::shared_ptr<Helper> _helper;
+ 
+     std::unique_ptr<ShadowHelper> _shadowHelper;
 diff --git a/kstyle/breezestyleplugin.cpp b/kstyle/breezestyleplugin.cpp
-index 0b9cd7d..2a0ec2c 100644
+index 0b9cd7d..98ea560 100644
 --- a/kstyle/breezestyleplugin.cpp
 +++ b/kstyle/breezestyleplugin.cpp
-@@ -6,15 +6,22 @@
+@@ -6,15 +6,28 @@
  
  #include "breezestyleplugin.h"
  #include "breezestyle.h"
@@ -727,15 +756,21 @@ index 0b9cd7d..2a0ec2c 100644
  {
 -    if (key.compare(QLatin1String("breeze"), Qt::CaseInsensitive) == 0) {
 +    if (key.compare(QLatin1String("breezeglass"), Qt::CaseInsensitive) == 0) {
++        const auto desktopId = QGuiApplication::desktopFileName();
++        const auto executable = QCoreApplication::applicationFilePath();
++        if (NativeGlassApps::normalizedId(desktopId) == QLatin1String("org.kde.plasmashell")
++            || NativeGlassApps::normalizedId(executable) == QLatin1String("plasmashell")) {
++            return new Style(false);
++        }
 +        const auto apps = NativeGlassApps::readList();
-+        if (!NativeGlassApps::includes(apps, QGuiApplication::desktopFileName(), QCoreApplication::applicationFilePath())
++        if (!NativeGlassApps::includes(apps, desktopId, executable)
 +            && !NativeGlassApps::includes(apps, QCoreApplication::applicationName(), QString())) {
 +            return QStyleFactory::create(QStringLiteral("Breeze"));
 +        }
          return new Style;
      }
      return nullptr;
-@@ -23,7 +30,7 @@ QStyle *StylePlugin::create(const QString &key)
+@@ -23,7 +36,7 @@ QStyle *StylePlugin::create(const QString &key)
  //_________________________________________________
  QStringList StylePlugin::keys() const
  {

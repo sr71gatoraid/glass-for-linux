@@ -28,11 +28,11 @@ Open the application launcher and a tray popup with a detailed window or wallpap
 Install the window companion RPM alongside the base package, then apply it as your desktop user.
 
 ```sh
-sudo dnf install ./dist/glass-for-linux-windows-0.2.0-8.fc45.x86_64.rpm
+sudo dnf install ./dist/glass-for-linux-windows-0.2.0-9.fc45.x86_64.rpm
 piss-caca-glass-bl-edition windows apply
 ```
 
-The companion applies a continuous glass surface to the selected Fedora KDE apps. Floating Qt 6 main windows and dialogs use the native widget styling. Native dropdowns, context menus, and submenus declare their own rounded backdrop. Toolbars, dock and status bars, tab frames, and standard list, tree, and table panes use the window's shared backdrop. Dolphin also styles its standalone path and search bars, Places sidebar, and folder viewports, including split views. The existing Breeze controls retain their drawing and layout. Reopen applications that cache their style.
+The companion applies a continuous glass surface to the selected Fedora KDE apps. Floating Qt 6 main windows and dialogs use the native widget styling. Native dropdowns, context menus, and submenus use a more translucent gradient over their own rounded backdrop. Plasma's native menus use the same finish. Toolbars, dock and status bars, tab frames, and standard list, tree, and table panes use the window's shared backdrop. Dolphin also styles its standalone path and search bars, Places sidebar, and folder viewports, including split views. The existing Breeze controls retain their drawing and layout. Reopen applications that cache their style.
 
 Editors, terminal text, media canvases, and app-defined content palettes keep their own backgrounds so text and media retain their contrast. Qt Quick applications can pick up the style on controls that use the KDE desktop style bridge. Qt Quick scenes, Qt 5, Electron, and sandboxed applications can draw their own interiors. Window decorations use standard Breeze. The compositor applies translucency to the title bar along with the rest of the selected window.
 

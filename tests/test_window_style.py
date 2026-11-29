@@ -80,6 +80,15 @@ def check_panes(app, style, toolbar):
         assert abs(alpha - expected) <= 2, (type(view).__name__, alpha, expected)
     window.close()
 
+def check_menu_fill(popup):
+    preview = popup.grab().toImage()
+    x = preview.width() - 8
+    upper = preview.pixelColor(x, preview.height()//5).alpha()
+    middle = preview.pixelColor(x, preview.height()//2).alpha()
+    lower = preview.pixelColor(x, preview.height()*4//5).alpha()
+    assert 160 <= upper < middle < lower <= 212, (upper, middle, lower)
+
+
 def check_shared_surfaces(app):
     dialog = QDialog()
     dialog.resize(320, 180)
@@ -106,8 +115,7 @@ def check_shared_surfaces(app):
     menu.addAction('Second')
     menu.show()
     app.processEvents()
-    preview = menu.grab().toImage()
-    assert 215 <= preview.pixelColor(preview.width()-8, preview.height()//2).alpha() <= 240
+    check_menu_fill(menu)
     menu.close()
 
     combo.showPopup()
@@ -116,6 +124,9 @@ def check_shared_surfaces(app):
     assert popup.inherits('QComboBoxPrivateContainer')
     assert popup.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
     assert not combo.view().viewport().autoFillBackground()
+    combo.view().clearSelection()
+    app.processEvents()
+    check_menu_fill(popup)
     combo.hidePopup()
     window.close()
 
@@ -131,6 +142,20 @@ def main():
     app.processEvents()
     assert not excluded.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
     excluded.close()
+    app.setDesktopFileName('org.kde.plasmashell')
+    app.setStyle(QStyleFactory.create('BreezeGlass'))
+    shell_window = QMainWindow()
+    shell_window.show()
+    app.processEvents()
+    assert not shell_window.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    shell_menu = QMenu(shell_window)
+    shell_menu.addAction('Desktop menu')
+    shell_menu.addAction('Settings')
+    shell_menu.show()
+    app.processEvents()
+    check_menu_fill(shell_menu)
+    shell_menu.close()
+    shell_window.close()
     app.setDesktopFileName('org.kde.dolphin')
     style = QStyleFactory.create('BreezeGlass')
     breeze = QStyleFactory.create('Breeze')
